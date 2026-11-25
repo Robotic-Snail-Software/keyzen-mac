@@ -12,6 +12,9 @@ final class DeviceSession: @unchecked Sendable {
     private var jobs: [Job] = []
     private var isStopped = false
     private var endError: (any Error)?
+    private let finished = DispatchSemaphore(value: 0)
+    // Used only on the device thread.
+    private var engine: SoftwareEngine?
 
     private static let pingInterval: TimeInterval = 3
 
@@ -26,6 +29,36 @@ final class DeviceSession: @unchecked Sendable {
     }
 
     func stop() { lock.withLock { isStopped = true } }
+
+    /// Stops and waits until the keypad is back in onboard mode, or the timeout passes.
+    func stopAndWait(_ timeout: TimeInterval) {
+        stop()
+        _ = finished.wait(timeout: .now() + timeout)
+    }
+
+    /// Enters software mode with this profile, or returns to the onboard profiles with nil.
+    func use(_ profile: Profile?) async throws {
+        try await perform { [self] device in
+            if engine != nil || profile == nil { leaveSoftwareMode(device) }
+            guard let profile else { return }
+            for message in SoftwareEngine.enter { try device.send(message.type, payload: message.payload) }
+            guard device.waitForReply(to: .modeSwitch, timeout: 1) else {
+                leaveSoftwareMode(device)
+                throw SessionError.noReply
+            }
+            engine = SoftwareEngine(profile: profile)
+        }
+    }
+
+    enum SessionError: Error { case noReply }
+
+    private func leaveSoftwareMode(_ device: KeyzenDevice) {
+        engine = nil
+        for message in SoftwareEngine.leave {
+            try? device.send(message.type, payload: message.payload)
+            device.waitForReply(to: message.type, timeout: 0.3)
+        }
+    }
 
     var hasEnded: Bool { lock.withLock { endError != nil } }
 
@@ -52,8 +85,16 @@ final class DeviceSession: @unchecked Sendable {
     private func serve(_ device: KeyzenDevice) throws {
         var stick: DeviceEvent?
         var sentStick: DeviceEvent?
+        var presses: [DeviceEvent] = []
+        // Runs on every way out, including a send error.
+        defer { if engine != nil, !device.isRemoved { leaveSoftwareMode(device) } }
         device.onEvent = { [continuation] event in
-            if case .stick = event { stick = event } else { continuation.yield(event) }
+            if case .stick = event {
+                stick = event
+            } else {
+                continuation.yield(event)
+                presses.append(event)
+            }
         }
         var lastPing = Date.distantPast
         while !device.isRemoved, !lock.withLock({ isStopped }) {
@@ -63,7 +104,14 @@ final class DeviceSession: @unchecked Sendable {
                 try device.send(.pingDevice)
                 lastPing = Date()
             }
-            device.poll(0.02)
+            // Shorter while typing, to keep the delay low.
+            device.poll(engine == nil ? 0.02 : 0.002)
+            // Sent here rather than in the input callback.
+            let pressed = presses
+            presses = []
+            for event in pressed {
+                for message in engine?.handle(event) ?? [] { try device.send(message.type, payload: message.payload) }
+            }
             // Stick reports arrive faster than the screen updates, so only the latest one is passed on.
             if let stick, stick != sentStick {
                 continuation.yield(stick)
@@ -80,5 +128,6 @@ final class DeviceSession: @unchecked Sendable {
         }
         for job in pending { job(.failure(error)) }
         continuation.finish()
+        finished.signal()
     }
 }

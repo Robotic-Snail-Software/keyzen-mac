@@ -12,12 +12,16 @@ final class KeyzenModel {
     private(set) var firmware: UInt8?
     private(set) var saveState = SaveState.idle
     let live = LiveState()
+    /// The software profile in use, if any.
+    private(set) var activeSoftwareID: String?
     @ObservationIgnored private var session: DeviceSession?
 
     func profile(_ index: UInt8?) -> Profile? { profiles.first { $0.index == index } }
 
     func reload() async {
         guard phase != .reading, saveState != .saving else { return }
+        // Reading asks for the firmware version, which would leave software mode anyway.
+        await useOnboardProfiles()
         saveState = .idle
         phase = .reading
         do {
@@ -32,6 +36,32 @@ final class KeyzenModel {
         }
     }
 
+    /// Returns a message when the profile can't be used.
+    func use(_ profile: Profile, id: String) async -> String? {
+        guard phase == .ready, saveState != .saving, let session else { return String(localized: "The Keyzen isn't connected.") }
+        do {
+            try await session.use(profile)
+            activeSoftwareID = id
+            return nil
+        } catch {
+            activeSoftwareID = nil
+            return String(localized: "The Keyzen did not switch to software mode. It was returned to its onboard profiles.")
+        }
+    }
+
+    func useOnboardProfiles() async {
+        guard activeSoftwareID != nil, let session else { return }
+        activeSoftwareID = nil
+        try? await session.use(nil)
+        live.clear()
+    }
+
+    /// Called when the app quits. Blocks briefly so no key stays down.
+    func shutDown() {
+        activeSoftwareID = nil
+        session?.stopAndWait(2)
+    }
+
     func clearSaveState() {
         if saveState != .saving { saveState = .idle }
     }
@@ -39,6 +69,7 @@ final class KeyzenModel {
     /// Writes edits, then reads everything back to confirm it.
     func save(_ edits: [any OnboardEdit]) async {
         guard phase == .ready, saveState != .saving, !edits.isEmpty, let session else { return }
+        await useOnboardProfiles()
         saveState = .saving
         let before = profiles
         do {
@@ -75,6 +106,7 @@ final class KeyzenModel {
     private func sessionEnded(_ ended: DeviceSession) {
         guard session === ended else { return }
         session = nil
+        activeSoftwareID = nil
         live.clear()
         if phase == .ready {
             profiles = []

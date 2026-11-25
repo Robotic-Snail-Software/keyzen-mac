@@ -22,12 +22,14 @@ format the app does not support, in which case it reports that and stops.
 | Export profiles as JSON for the Windows and Linux app | Implemented, not yet imported there |
 | Rename onboard profiles; edit stick and lighting | Implemented; commands tested on hardware, screens being tested |
 | Copy a software profile over an onboard one | Implemented; commands tested on hardware, screens being tested |
+| Use a software profile from the Mac: single-press keyboard, mouse and gamepad bindings | Implemented, being tested |
+| Check for updates | Implemented; there are no releases yet |
 | Sensor and sensitivity settings | View only |
 | Firmware updates | Planned, last |
 
 ### Roadmap
 
-- [ ] Use and edit software profiles (stored on the computer instead of the keypad), as in the Windows app
+- [ ] Software profiles: editing, long and double press, macros, layering, stick and lighting
 - [ ] Profile icons and backgrounds in archives
 - [ ] Switch software profiles automatically per app
 - [ ] Edit sensor settings and the remaining stick options
@@ -61,7 +63,8 @@ open "build/Configurator for the Azeron Keyzen.app"
 `build-app.sh` signs the app ad hoc, for use on the Mac that built it.
 
 `release.sh` builds a universal app, signs it with a Developer ID certificate, has Apple notarize it and makes a ZIP. It needs
-the certificate and a `notarytool` profile in your keychain, and publishes nothing. No release has been made with it yet.
+the certificate and a `notarytool` profile in your keychain. It publishes nothing. With `DRAFT=1` it also makes a draft
+GitHub release for you to review. No release has been made with it yet.
 Releases will be on GitHub only, not the Mac App Store.
 
 ## Using it
@@ -84,7 +87,14 @@ it tries to put the old settings back and tells you. It cannot restore from the 
 - **Copy to Keyzen**, in a software profile's context menu, replaces an onboard profile's bindings, stick and lighting. Bindings
   the app can't store yet, such as macros, are cleared, and it lists those buttons before you confirm.
 
-Software profiles can't be used directly from the Mac yet.
+- **Use This Profile**, in the same menu, runs a software profile while the app is open. Only single presses run so far. The
+  stick does not use the profile's settings yet. The keypad returns to its onboard profiles when you stop, quit or the Mac
+  sleeps. If the app is killed, reopen it or replug the keypad to bring the onboard profiles back.
+
+### Updates
+
+Once a day the app asks GitHub whether there is a newer release. Nothing about you or your keypad is sent. Turn it off in
+Settings. It opens the download page and installs nothing.
 
 ### Command line
 

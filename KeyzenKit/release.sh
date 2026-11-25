@@ -5,6 +5,7 @@
 #
 # SIGN_IDENTITY  a Developer ID Application certificate in your keychain
 # NOTARY_PROFILE a profile made once with: xcrun notarytool store-credentials <name>
+# DRAFT=1        also uploads the result to a draft GitHub release, which stays private until you publish it
 # No credentials are read from or written to this repository.
 set -eu
 cd "$(dirname "$0")"
@@ -17,6 +18,11 @@ echo "$version" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$' || fail "version must l
 case "$SIGN_IDENTITY" in "Developer ID Application:"*) ;; *) fail "SIGN_IDENTITY must be a Developer ID Application certificate" ;; esac
 security find-identity -v -p codesigning | grep -Fq "\"$SIGN_IDENTITY\"" || fail "certificate not found in the keychain"
 [ -z "$(git status --porcelain)" ] || fail "commit or stash changes first"
+if [ "${DRAFT:-0}" = 1 ]; then
+    command -v gh >/dev/null || fail "DRAFT=1 needs the gh command"
+    [ -n "$(git branch -r --contains HEAD)" ] || fail "push this commit first"
+    if gh release view "v$version" >/dev/null 2>&1; then fail "release v$version already exists"; fi
+fi
 
 swift test
 app="dist/Configurator for the Azeron Keyzen.app"
@@ -35,4 +41,9 @@ name="Configurator-for-the-Azeron-Keyzen-$version.zip"
 zip="dist/$name"
 ditto -c -k --keepParent "$app" "$zip"
 (cd dist && shasum -a 256 "$name" | tee "$name.sha256")
+if [ "${DRAFT:-0}" = 1 ]; then
+    gh release create "v$version" "$zip" "$zip.sha256" --draft --target "$(git rev-parse HEAD)" \
+        --title "Configurator for the Azeron Keyzen $version" --generate-notes
+    echo "Draft release created. Review and publish it on GitHub."
+fi
 echo "Ready: $zip (nothing has been published)"

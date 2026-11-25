@@ -136,8 +136,25 @@ struct ProfileSidebar: View {
 
     private var isBusy: Bool { model.phase != .ready || model.saveState == .saving }
 
+    private func use(_ entry: ProfileLibrary.Entry) {
+        Task {
+            if let problem = await model.use(entry.profile, id: entry.id) {
+                message = problem
+                return
+            }
+            let skipped = SoftwareEngine(profile: entry.profile).unsupported
+            var text = String(localized: "“\(entry.document.name)” is in use. The keypad returns to its onboard profiles when you stop it or quit.")
+            if !skipped.isEmpty {
+                let list = skipped.sorted().map { String($0) }.formatted(.list(type: .and))
+                text += " " + String(localized: "These inputs use features that don't run yet: \(list).")
+            }
+            message = text
+        }
+    }
+
     private func remove(_ id: String) {
         do {
+            if model.activeSoftwareID == id { Task { await model.useOnboardProfiles() } }
             try library.remove(id)
             if selection == .software(id) { selection = nil }
         } catch {
@@ -157,9 +174,14 @@ struct ProfileSidebar: View {
             }
             Section("Software") {
                 ForEach(library.entries) { entry in
-                    Label(entry.document.name, systemImage: "desktopcomputer")
+                    Label(entry.document.name, systemImage: model.activeSoftwareID == entry.id ? "play.circle.fill" : "desktopcomputer")
                         .tag(ProfileSelection.software(entry.id))
                         .contextMenu {
+                            if model.activeSoftwareID == entry.id {
+                                Button("Stop Using", systemImage: "stop.circle") { Task { await model.useOnboardProfiles() } }
+                            } else {
+                                Button("Use This Profile", systemImage: "play.circle") { use(entry) }.disabled(isBusy)
+                            }
                             Menu("Copy to Keyzen") {
                                 ForEach(model.profiles, id: \.index) { target in
                                     Button(target.name) { copy(entry.id, target.index) }
@@ -172,7 +194,9 @@ struct ProfileSidebar: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if let firmware = model.firmware {
+            if model.activeSoftwareID != nil {
+                Button("Back to Onboard Profiles") { Task { await model.useOnboardProfiles() } }.padding(8)
+            } else if let firmware = model.firmware {
                 Text("Firmware \(Int(firmware))")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
