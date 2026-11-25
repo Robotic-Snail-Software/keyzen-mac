@@ -4,6 +4,7 @@ import SwiftUI
 struct DevicePane: View {
     let model: KeyzenModel
     let profile: Profile
+    let isEditable: Bool
     @State private var selection: UInt8?
     @AppStorage("stickOnLeft") private var stickOnLeft = false
 
@@ -20,8 +21,13 @@ struct DevicePane: View {
             .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
-            Inspector(model: model, profileIndex: profile.index, input: profile.inputs.first { $0.id == selection })
-                .frame(width: 260)
+            if isEditable {
+                Inspector(model: model, profileIndex: profile.index, input: profile.inputs.first { $0.id == selection })
+                    .frame(width: 260)
+            } else {
+                ReadOnlyInspector(row: profile.inputs.first { $0.id == selection }.map(InputRowValue.init))
+                    .frame(width: 260)
+            }
         }
     }
 }
@@ -130,6 +136,27 @@ struct StickDot: View {
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+        }
+    }
+}
+
+struct ReadOnlyInspector: View {
+    let row: InputRowValue?
+
+    var body: some View {
+        if let row {
+            Form {
+                Section(row.id == DeviceLayout.stickClickID ? "Stick Click" : "Button \(Int(row.id))") {
+                    LabeledContent("Single", value: row.press)
+                    LabeledContent("Long", value: row.long)
+                    LabeledContent("Double", value: row.double)
+                }
+                Text("Software profiles can be viewed, imported and exported. Editing and using them comes later.")
+                    .foregroundStyle(.secondary)
+            }
+            .formStyle(.grouped)
+        } else {
+            ContentUnavailableView("Select a Key", systemImage: "hand.tap")
         }
     }
 }

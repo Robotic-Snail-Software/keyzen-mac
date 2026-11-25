@@ -33,7 +33,7 @@ Message IDs 1-60: see `KeyzenKit/Sources/KeyzenKit/MessageType.swift`. 12 (reset
 
 ## Live input
 Not framed as packets: ASCII text ending in CR LF, then an empty report. `BP_<id>` pressed and `BR_<id>` released [live].
-`JOY_<id>_<x>_<y>` stick [static, from the firmware]. Input 23 is the stick click [live].
+`JOY_<id>_<x>_<y>` stick, 0 to 1024 with y increasing downward [live]. Input 23 is the stick click [live].
 BUTTON_POSITION (57, id and 1/0) and JOYSTICK_POSITION (55, two i16) are the binary
 forms [static]. PING (18) is answered with `[1]` [live]; the vendor app sends it every 3 seconds.
 

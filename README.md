@@ -17,14 +17,17 @@ format the app does not support, in which case it reports that and stops.
 | Read onboard profiles | Works |
 | Device-shaped view of your bindings | Works |
 | Edit keyboard bindings: single, long and double press, hold, turbo | Implemented; each save is read back and checked |
-| Highlight keys and the stick as you use them | Implemented, being tested |
+| Highlight pressed keys and show stick movement | Works |
+| Import software profiles (JSON or ZIP) from the Windows and Linux app | Works, checked with a Windows 2.0.3 ZIP export |
+| Export profiles as JSON for the Windows and Linux app | Implemented, not yet imported there |
 | Stick, lighting and sensor settings | View only |
 | Firmware updates | Planned, last |
 
 ### Roadmap
 
-- [ ] Export and import profiles
-- [ ] Software profiles (stored on the computer instead of the keypad), as in the Windows app
+- [ ] Use and edit software profiles (stored on the computer instead of the keypad), as in the Windows app
+- [ ] Copy software profiles to the keypad
+- [ ] Profile icons and backgrounds in archives
 - [ ] Switch software profiles automatically per app
 - [ ] Edit stick, lighting and sensor settings, and profile names
 - [ ] Mouse, media, macro, gamepad and profile-switch bindings
@@ -64,6 +67,12 @@ open build/Keyzen.app
 
 Before each save the app checks that the keypad has not changed and writes a record of its key bindings to
 `~/Library/Application Support/Keyzen/Backups`. It cannot restore from those files yet.
+
+### Moving profiles between computers
+
+Import reads the JSON and ZIP files exported by the Windows and Linux app and keeps them as software profiles on this Mac.
+Fields this app does not understand are kept, so exporting again does not lose them. Images in ZIP archives are skipped.
+Export writes the selected profile as JSON. Onboard profiles with bindings that can't be converted are refused, not changed.
 
 ### Command line
 
