@@ -41,6 +41,17 @@ Message IDs 1-60: see `KeyzenKit/Sources/KeyzenKit/MessageType.swift`. 12 (reset
   - 10 also stores mouse button, XInput button, DirectInput and DPad types with raw values
 - Stored RGB is the screen color with exponents 2.1, 3.6 and 3.0 per channel.
 
+## Software mode
+- Switching to software (6, `[0]`) sends RELEASED_ALL_BUTTONS (52) and replies `[0]`. `[1]` goes back and replies `[1]`.
+  Profiles read back unchanged afterwards [live].
+- The mode is held in RAM and the keypad starts in onboard mode [static, firmware 112]. Handling FIRMWARE_VERSION (5) also
+  returns it to onboard mode and selects text events; handling KEYPAD_DETAILS (2) selects binary events [static].
+- The keypad does the typing. The host answers each press with SOFTWARE_BUTTON (32), big-endian. One keyboard key is [live],
+  other types and fields are [static]:
+  - press: `[1, type, 0, button, has other actions, hold, u16 hold time, turbo, u16 turbo interval, trigger, 7 x u16 codes]`
+  - release: `[0, type, 0, button, 0, 0]`
+- 42 releases all software buttons. 38 sets the stick: `[type, release, then as 45 and 50 combined]` [static].
+
 ## Live input
 Not framed as packets: ASCII text ending in CR LF, then an empty report. `BP_<id>` pressed and `BR_<id>` released [live].
 `JOY_<id>_<x>_<y>` stick, 0 to 1024 with y increasing downward [live]. Input 23 is the stick click [live].
@@ -51,7 +62,7 @@ forms [static]. PING (18) is answered with `[1]` [live]; the vendor app sends it
 | id | payload |
 |---|---|
 | 2, 5, 14, 18, 19, 27, 31, 33, 41*, 42, 43, 46, 51, 59 | empty (*41 carries a random 1-60000 device id, u16) |
-| 6 mode | 1 onboard, 0 software [static, never sent] |
+| 6 mode | 1 onboard, 0 software; echoed in the reply [live] |
 | 16 profile name | profile index, length, characters |
 | 20 | enabled |
 | 21, 22 | enabled, u16 |
