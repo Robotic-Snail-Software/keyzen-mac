@@ -80,6 +80,19 @@ public final class KeyzenDevice {
         return received
     }
 
+    /// Runs the run loop until a reply of this type arrives. Returns false after the timeout.
+    @discardableResult
+    public func waitForReply(to type: MessageType, timeout: TimeInterval) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            CFRunLoopRunInMode(.defaultMode, 0.01, false)
+            let found = received.contains { $0.messageType == type }
+            received.removeAll()
+            if found { return true }
+        }
+        return false
+    }
+
     /// Reads every onboard profile. Sends only profile requests and per-piece acknowledgements.
     /// A read that fails validation is retried.
     public func readProfiles(attempts: Int = 3) throws -> [Profile] {

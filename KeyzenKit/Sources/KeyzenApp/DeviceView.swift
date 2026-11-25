@@ -193,7 +193,7 @@ struct BindingEditor: View {
         var bind = ButtonBind(profile: profileIndex, button: button, press: press, pinOne: pinOne, pinTwo: pinTwo, action: draft.action)
         bind.featureDelay = press == .long ? draft.delay : featureDelay
         bind.doubleDelay = press == .double ? draft.delay : doubleDelay
-        Task { await model.save(bind) }
+        Task { await model.save([bind]) }
     }
 
     var body: some View {

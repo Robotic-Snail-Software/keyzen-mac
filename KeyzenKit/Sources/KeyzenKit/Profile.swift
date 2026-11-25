@@ -17,7 +17,14 @@ public enum InputType: UInt8, Sendable {
     }
 }
 
-public struct RGB: Equatable, Sendable { public var r, g, b: UInt8 }
+public struct RGB: Equatable, Sendable {
+    public var r, g, b: UInt8
+    public init(r: UInt8, g: UInt8, b: UInt8) {
+        self.r = r
+        self.g = g
+        self.b = b
+    }
+}
 
 public struct ProfileSettings: Equatable, Sendable {
     public var sensitivityIndex: Int
@@ -88,7 +95,8 @@ public struct Input: Equatable, Sendable {
     public var bytes: [UInt8]
 }
 
-public struct Profile: Equatable, Sendable {
+public struct Profile: Equatable, Sendable, Identifiable {
+    public var id: UInt8 { index }
     public var index: UInt8
     public var name: String
     public var payloadVersion: UInt8

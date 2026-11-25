@@ -1,3 +1,4 @@
+import Foundation
 import KeyzenKit
 
 // Read-only diagnostics: `keyzenctl` prints the firmware version, `keyzenctl profiles` dumps onboard profiles.
@@ -56,9 +57,122 @@ func writeTest(_ device: KeyzenDevice) throws {
     print(try device.readProfiles() == baseline ? "RESTORED EXACTLY" : "NOT RESTORED")
 }
 
+/// Exercises rename, lighting and stick edits on Profile #3, checking each change, then restores them.
+func editTest(_ device: KeyzenDevice) throws {
+    let slot: UInt8 = 2
+    let baseline = try device.readProfiles()
+    guard let profile = baseline.first(where: { $0.index == slot }), profile.name == "Profile #3", let settings = profile.settings,
+          let input = profile.inputs.first(where: { $0.id == 24 }), case .stick(let stick) = input.body,
+          let rename = RenameEdit(profile: slot, name: "Edit Test"), let restoreName = RenameEdit(profile: slot, name: profile.name)
+    else { print("precondition failed, nothing written"); return }
+
+    var light = LightingEdit(profile: slot, settings: settings)
+    light.colors = [RGB(r: 10, g: 20, b: 30), RGB(r: 200, g: 0, b: 1), RGB(r: 255, g: 254, b: 253)]
+    light.isOn = [true, false, true]
+    light.effect = 12
+    light.brightness = 33
+    var keys = StickKeysEdit(profile: slot, type: input.types[0], settings: stick)
+    keys.settings.angle = -20
+    keys.settings.leftKeys = [[0xF068, 0, 0], [0xE002, 0xF069, 0], [0xF06A, 0, 0], [0xF06B, 0, 0]]
+    keys.settings.rightKeys[0] = [0xF052, 0, 0]
+    keys.settings.leftDiagonals[3] = [0xF06C, 0, 0]
+    keys.settings.rightDiagonals[0] = [0xF06D, 0, 0]
+    var options = StickOptionsEdit(profile: slot, settings: stick)
+    options.settings.verticalCone = 40
+    options.settings.horizontalCone = 35
+    options.settings.isEightDirectional = true
+    options.settings.mouseSensitivity = 6
+    options.settings.isSmoothing = true
+    options.settings.triggerMagnitude = 5
+    options.settings.isCombined = true
+    options.settings.combinedMagnitude = 7
+    options.settings.isHoldTrigger = true
+    options.settings.holdMagnitude = 8
+    options.settings.holdKeys = [0xF06E, 0, 0]
+    options.settings.isAngleLock = true
+    options.settings.lockZoneAngle = 60
+    options.settings.lockZoneSize = 25
+    options.settings.invertX = true
+    options.settings.invertY = true
+
+    let steps: [(String, any OnboardEdit, any OnboardEdit)] = [
+        ("rename", rename, restoreName),
+        ("lighting", light, LightingEdit(profile: slot, settings: settings)),
+        ("stick keys", keys, StickKeysEdit(profile: slot, type: input.types[0], settings: stick)),
+        ("stick options", options, StickOptionsEdit(profile: slot, settings: stick)),
+    ]
+    func send(_ edit: any OnboardEdit) throws -> [Profile] {
+        try device.send(edit.message.type, payload: edit.message.payload)
+        _ = device.collect(for: 0.8)
+        return try device.readProfiles()
+    }
+    for (name, edit, restore) in steps {
+        do {
+            let after = try send(edit)
+            let ok = edit.explains(before: baseline, after: after)
+            print(ok ? "PASS" : "FAIL", name)
+            if !ok, let p = after.first(where: { $0.index == slot }) {
+                var expected = profile
+                _ = edit.apply(to: &expected)
+                print("   name", p.name, "| settings equal", p.settings == expected.settings)
+                if case .stick(let s)? = p.inputs.first(where: { $0.id == 24 })?.body { print("   stick", s) }
+                if let x = after.first(where: { $0.index != slot }), x != baseline.first(where: { $0.index == x.index }) { print("   OTHER PROFILE CHANGED", x.index) }
+            }
+        } catch { print("ERROR", name, error) }
+        let restored = try send(restore) == baseline
+        print("  ", restored ? "restored" : "NOT RESTORED")
+        if !restored { return }
+    }
+}
+
+/// Copies a profile file onto Profile #3, checks it, tries other binding types, then puts Profile #3 back.
+func copyTest(_ device: KeyzenDevice, _ path: String) throws {
+    let baseline = try device.readProfiles()
+    guard let target = baseline.first(where: { $0.index == 2 }), target.name == "Profile #3",
+          let document = try AzeronFile.read(Data(contentsOf: URL(fileURLWithPath: path))).first,
+          let stickInput = target.inputs.first(where: { $0.id == 24 }), case .stick(let stick) = stickInput.body
+    else { print("precondition failed, nothing written"); return }
+
+    func show(_ outcome: EditSession.Outcome) -> [Profile] {
+        switch outcome {
+        case .verified(let p): print("  VERIFIED"); return p
+        case .restored(let p): print("  mismatch, put back"); return p
+        case .failed(let p): print("  MISMATCH, NOT PUT BACK"); return p
+        }
+    }
+    var current = baseline
+    do {
+        let plan = CopyPlan(from: AzeronFile.profile(from: document), onto: target)
+        print("copy \(document.name): \(plan.edits.count) edits, cleared \(plan.cleared)")
+        let start = Date()
+        current = show(try EditSession.run(plan.edits, expecting: current, on: device))
+        print("  took \(Int(Date().timeIntervalSince(start))) s")
+        for (type, value) in [(InputType.mouseButton, UInt16(1)), (.xinputButton, 3), (.directInput, 5), (.directInputDpad, 1)] {
+            guard let i = target.inputs.first(where: { $0.id == 1 }) else { break }
+            let bind = ButtonBind(profile: 2, button: 1, press: .single, pinOne: i.pinOne, pinTwo: i.pinTwo, action: ButtonAction(type: type.rawValue, keys: [value]))
+            print("type \(type)")
+            current = show(try EditSession.run([bind], expecting: current, on: device))
+        }
+        for type in [InputType.analogJoystick, .xinputJoystick, .xinputJoystickAndKeys] {
+            print("stick \(type)")
+            current = show(try EditSession.run([StickKeysEdit(profile: 2, type: type.rawValue, settings: stick)], expecting: current, on: device))
+        }
+    } catch { print("stopped:", error) }
+    let now = try device.readProfiles()
+    guard let p = now.first(where: { $0.index == 2 }) else { print("NOT RESTORED"); return }
+    let back = CopyPlan(from: target, onto: p, exact: true)
+    print("restore: \(back.edits.count) edits")
+    _ = show(try EditSession.run(back.edits, expecting: now, on: device))
+    print(try device.readProfiles() == baseline ? "RESTORED EXACTLY" : "NOT RESTORED")
+}
+
 do {
     let device = try KeyzenDevice()
-    if CommandLine.arguments.dropFirst().first == "write-test" {
+    if CommandLine.arguments.dropFirst().first == "copy-test", CommandLine.arguments.count == 3 {
+        try copyTest(device, CommandLine.arguments[2])
+    } else if CommandLine.arguments.dropFirst().first == "edit-test" {
+        try editTest(device)
+    } else if CommandLine.arguments.dropFirst().first == "write-test" {
         try writeTest(device)
     } else if CommandLine.arguments.dropFirst().first == "profiles" {
         for profile in try device.readProfiles() {

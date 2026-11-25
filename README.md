@@ -16,21 +16,22 @@ format the app does not support, in which case it reports that and stops.
 |---|---|
 | Read onboard profiles | Works |
 | Device-shaped view of your bindings | Works |
-| Edit keyboard bindings: single, long and double press, hold, turbo | Implemented; each save is read back and checked |
+| Edit keyboard bindings: single, long and double press, hold, turbo | Works; each save is read back and checked |
 | Highlight pressed keys and show stick movement | Works |
 | Import software profiles (JSON or ZIP) from the Windows and Linux app | Works, checked with a Windows 2.0.3 ZIP export |
 | Export profiles as JSON for the Windows and Linux app | Implemented, not yet imported there |
-| Stick, lighting and sensor settings | View only |
+| Rename onboard profiles; edit stick and lighting | Implemented; commands tested on hardware, screens being tested |
+| Copy a software profile over an onboard one | Implemented; commands tested on hardware, screens being tested |
+| Sensor and sensitivity settings | View only |
 | Firmware updates | Planned, last |
 
 ### Roadmap
 
 - [ ] Use and edit software profiles (stored on the computer instead of the keypad), as in the Windows app
-- [ ] Copy software profiles to the keypad
 - [ ] Profile icons and backgrounds in archives
 - [ ] Switch software profiles automatically per app
-- [ ] Edit stick, lighting and sensor settings, and profile names
-- [ ] Mouse, media, macro, gamepad and profile-switch bindings
+- [ ] Edit sensor settings and the remaining stick options
+- [ ] Edit mouse, media, macro, gamepad and profile-switch bindings
 - [ ] Add, delete and copy onboard profiles
 - [ ] Calibration
 - [ ] Themes and backgrounds
@@ -61,20 +62,29 @@ open build/Keyzen.app
 
 ## Using it
 
-1. Quit other Azeron software, including inside virtual machines. Only one program can talk to the keypad at a time, and this app holds it while open.
+1. Quit other Azeron software, including inside virtual machines. Only one program can talk to the keypad at a time, and
+   this app holds it while open.
 2. Open the app. It reads the profiles stored on the keypad.
-3. Pick a profile, click a key, choose a binding and save.
+3. Pick a profile, click a key, choose a binding and save. The Stick and Lighting & Sensor tabs work the same way.
+4. Control-click an onboard profile to rename it.
 
 Before each save the app checks that the keypad has not changed and writes a record of its key bindings to
-`~/Library/Application Support/Keyzen/Backups`. It cannot restore from those files yet.
+`~/Library/Application Support/Keyzen/Backups`. Afterwards it reads everything back. If the result is not what it expected,
+it tries to put the old settings back and tells you. It cannot restore from the backup files yet.
 
 ### Moving profiles between computers
 
-Import reads the JSON and ZIP files exported by the Windows and Linux app and keeps them as software profiles on this Mac.
-Fields this app does not understand are kept, so exporting again does not lose them. Images in ZIP archives are skipped.
-Export writes the selected profile as JSON. Onboard profiles with bindings that can't be converted are refused, not changed.
+- **Import** reads the JSON and ZIP files exported by the Windows and Linux app and keeps them as software profiles on this
+  Mac. Fields this app does not understand are kept, so exporting again does not lose them. Images in ZIP archives are skipped.
+- **Export** writes the selected profile as JSON. Onboard profiles with bindings that can't be converted are refused, not changed.
+- **Copy to Keyzen**, in a software profile's context menu, replaces an onboard profile's bindings, stick and lighting. Bindings
+  the app can't store yet, such as macros, are cleared, and it lists those buttons before you confirm.
+
+Software profiles can't be used directly from the Mac yet.
 
 ### Command line
+
+Quit the app first, then from `KeyzenKit`:
 
 ```sh
 swift run keyzenctl            # firmware version
@@ -82,7 +92,8 @@ swift run keyzenctl profiles   # print onboard profiles
 ```
 
 > [!WARNING]
-> `keyzenctl write-test` is a hardware test that writes to the third onboard profile and then restores it.
+> `keyzenctl write-test`, `edit-test` and `copy-test` are hardware tests that write to the third onboard profile and then
+> restore it. They do nothing unless that profile is named "Profile #3".
 
 ## Troubleshooting
 

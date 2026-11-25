@@ -9,6 +9,28 @@ struct RootView: View {
     @State private var exportFile: ProfileFile?
     @State private var exportName = ""
     @State private var message: String?
+    @State private var pendingCopy: PendingCopy?
+    @State private var renaming: Profile?
+
+    private func prepareCopy(_ id: String, _ index: UInt8) {
+        guard let entry = library.entries.first(where: { $0.id == id }), let target = model.profile(index) else { return }
+        let plan = CopyPlan(from: entry.profile, onto: target)
+        if plan.edits.isEmpty {
+            message = String(localized: "“\(target.name)” already matches this profile.")
+        } else {
+            pendingCopy = PendingCopy(name: entry.document.name, targetName: target.name, targetIndex: index, plan: plan)
+        }
+    }
+
+    private func apply(_ edits: [any OnboardEdit], done: String) async {
+        await model.save(edits)
+        switch model.saveState {
+        case .saved: message = done
+        case .failed(let text): message = text
+        case .idle, .saving: break
+        }
+        model.clearSaveState()
+    }
 
     private func export() {
         do {
@@ -50,7 +72,7 @@ struct RootView: View {
 
     var body: some View {
         NavigationSplitView {
-            ProfileSidebar(model: model, library: library, selection: $selection, message: $message)
+            ProfileSidebar(model: model, library: library, selection: $selection, message: $message, copy: prepareCopy) { renaming = $0 }
                 .navigationSplitViewColumnWidth(min: 190, ideal: 220)
         } detail: {
             DetailPane(model: model, library: library, selection: selection)
@@ -75,6 +97,27 @@ struct RootView: View {
         } message: {
             Text(message ?? "")
         }
+        .confirmationDialog(
+            "Copy “\(pendingCopy?.name ?? "")” to the Keyzen?",
+            isPresented: Binding(get: { pendingCopy != nil }, set: { if !$0 { pendingCopy = nil } }),
+            presenting: pendingCopy) { copy in
+                Button("Replace “\(copy.targetName)”", role: .destructive) {
+                    Task { await apply(copy.plan.edits, done: String(localized: "Copied to the Keyzen and verified.")) }
+                }
+            } message: { copy in
+                Text(copy.warning)
+            }
+        .sheet(item: $renaming) { profile in
+            RenameSheet(current: profile.name) { name in
+                guard let edit = RenameEdit(profile: profile.index, name: name) else { return }
+                Task { await apply([edit], done: String(localized: "Renamed and verified.")) }
+            }
+        }
+        .overlay {
+            if model.saveState == .saving {
+                ProgressView("Saving and checking…").padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+            }
+        }
         .task {
             library.load()
             await model.reload()
@@ -88,6 +131,10 @@ struct ProfileSidebar: View {
     let library: ProfileLibrary
     @Binding var selection: ProfileSelection?
     @Binding var message: String?
+    let copy: (String, UInt8) -> Void
+    let rename: (Profile) -> Void
+
+    private var isBusy: Bool { model.phase != .ready || model.saveState == .saving }
 
     private func remove(_ id: String) {
         do {
@@ -103,6 +150,9 @@ struct ProfileSidebar: View {
             Section("Onboard") {
                 ForEach(model.profiles, id: \.index) { profile in
                     Label(profile.name, systemImage: "keyboard").tag(ProfileSelection.onboard(profile.index))
+                        .contextMenu {
+                            Button("Rename…", systemImage: "pencil") { rename(profile) }.disabled(isBusy)
+                        }
                 }
             }
             Section("Software") {
@@ -110,6 +160,12 @@ struct ProfileSidebar: View {
                     Label(entry.document.name, systemImage: "desktopcomputer")
                         .tag(ProfileSelection.software(entry.id))
                         .contextMenu {
+                            Menu("Copy to Keyzen") {
+                                ForEach(model.profiles, id: \.index) { target in
+                                    Button(target.name) { copy(entry.id, target.index) }
+                                }
+                            }
+                            .disabled(isBusy || model.profiles.isEmpty)
                             Button("Move to Trash", systemImage: "trash", role: .destructive) { remove(entry.id) }
                         }
                 }
@@ -177,12 +233,44 @@ struct ProfileDetail: View {
                 .tabItem { Text("Device") }
             InputTable(rows: profile.inputs.map(InputRowValue.init))
                 .tabItem { Text("List") }
-            StickPane(settings: profile.inputs.lazy.compactMap { if case .stick(let s) = $0.body { s } else { nil } }.first)
+            StickTab(model: model, profile: profile, isEditable: isEditable)
                 .tabItem { Text("Stick") }
-            LightingPane(settings: profile.settings)
+            LightingTab(model: model, profile: profile, isEditable: isEditable)
                 .tabItem { Text("Lighting & Sensor") }
         }
         .padding()
+    }
+}
+
+struct StickTab: View {
+    let model: KeyzenModel
+    let profile: Profile
+    let isEditable: Bool
+
+    var body: some View {
+        if let input = profile.inputs.first(where: { $0.id == DeviceLayout.stickID }), case .stick(let settings) = input.body {
+            if isEditable {
+                StickEditor(model: model, profileIndex: profile.index, type: input.types[0], original: settings).id(profile.index)
+            } else {
+                StickPane(settings: settings)
+            }
+        } else {
+            StickPane(settings: nil)
+        }
+    }
+}
+
+struct LightingTab: View {
+    let model: KeyzenModel
+    let profile: Profile
+    let isEditable: Bool
+
+    var body: some View {
+        if isEditable, let settings = profile.settings {
+            LightingEditor(model: model, original: LightingEdit(profile: profile.index, settings: settings)).id(profile.index)
+        } else {
+            LightingPane(settings: profile.settings)
+        }
     }
 }
 

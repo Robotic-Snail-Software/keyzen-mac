@@ -31,6 +31,16 @@ Message IDs 1-60: see `KeyzenKit/Sources/KeyzenKit/MessageType.swift`. 12 (reset
   3 x u16 meta, hold, u16 hold time, turbo, turbo interval]`, big-endian; long and double press add a u16 delay.
   Reply: type 10, empty. The change is stored at once. Type 6 (disabled) with zero keys restores an empty button.
 
+- Verified by write and read back on profile index 2, big-endian:
+  - 16 name: profile, length, characters (stored with a terminator, 20 bytes at most)
+  - 47 lighting: profile, effect, 3 x stored RGB, 3 x on, brightness
+  - 45 stick keys: profile, type, u16 upper, lower, angle, sensitivity, then 4 x 12 u16 keys (two pages)
+  - 50 stick options: profile, vertical cone, horizontal cone, eight-way, mouse sensitivity, throttle, smoothing, trigger,
+    combined, combined magnitude, hold, hold magnitude, hold type, 3 x u16 hold keys, rotate button, angle lock, lock angle,
+    lock size, right stick, invert x, invert y
+  - 10 also stores mouse button, XInput button, DirectInput and DPad types with raw values
+- Stored RGB is the screen color with exponents 2.1, 3.6 and 3.0 per channel.
+
 ## Live input
 Not framed as packets: ASCII text ending in CR LF, then an empty report. `BP_<id>` pressed and `BR_<id>` released [live].
 `JOY_<id>_<x>_<y>` stick, 0 to 1024 with y increasing downward [live]. Input 23 is the stick click [live].
@@ -41,7 +51,7 @@ forms [static]. PING (18) is answered with `[1]` [live]; the vendor app sends it
 | id | payload |
 |---|---|
 | 2, 5, 14, 18, 19, 27, 31, 33, 41*, 42, 43, 46, 51, 59 | empty (*41 carries a random 1-60000 device id, u16) |
-| 6 mode | 1 byte, onboard vs software (value per mode not yet confirmed) |
+| 6 mode | 1 onboard, 0 software [static, never sent] |
 | 16 profile name | profile index, length, characters |
 | 20 | enabled |
 | 21, 22 | enabled, u16 |

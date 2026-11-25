@@ -36,23 +36,24 @@ final class KeyzenModel {
         if saveState != .saving { saveState = .idle }
     }
 
-    /// Writes one binding, then reads everything back to confirm it.
-    func save(_ bind: ButtonBind) async {
-        guard phase == .ready, saveState != .saving, let session else { return }
+    /// Writes edits, then reads everything back to confirm it.
+    func save(_ edits: [any OnboardEdit]) async {
+        guard phase == .ready, saveState != .saving, !edits.isEmpty, let session else { return }
         saveState = .saving
         let before = profiles
         do {
             try Self.backUp(before)
-            let after = try await session.perform { device in
-                // Refuse to write over a device that changed since it was shown.
-                guard try device.readProfiles() == before else { throw SaveError.deviceChanged }
-                try device.send(.buttonBind, payload: bind.payload)
-                _ = device.collect(for: 0.5)
-                return try device.readProfiles()
+            switch try await session.perform({ try EditSession.run(edits, expecting: before, on: $0) }) {
+            case .verified(let after):
+                profiles = after
+                saveState = .saved
+            case .restored(let after):
+                profiles = after
+                saveState = .failed(String(localized: "The Keyzen did not store the change as expected, so the old settings were put back."))
+            case .failed(let after):
+                profiles = after
+                saveState = .failed(String(localized: "The Keyzen did not store the change as expected, and the old settings could not be put back. A backup was saved."))
             }
-            profiles = after
-            saveState = bind.explains(before: before, after: after)
-                ? .saved : .failed(String(localized: "The Keyzen did not store the change as expected. A backup was saved."))
         } catch {
             saveState = .failed(Self.describe(error))
         }
@@ -93,8 +94,6 @@ final class KeyzenModel {
         try text.write(to: folder.appending(path: name), atomically: true, encoding: .utf8)
     }
 
-    enum SaveError: Error { case deviceChanged }
-
     nonisolated private static func read(_ device: KeyzenDevice) throws -> (profiles: [Profile], firmware: UInt8?) {
         try device.send(.firmwareVersion)
         let info = device.collect(for: 0.8).lazy.compactMap(FirmwareInfo.init).first
@@ -107,7 +106,7 @@ final class KeyzenModel {
             String(localized: "No Keyzen found. Check the cable, and that a virtual machine isn't using it.")
         case KeyzenDevice.DeviceError.openFailed:
             String(localized: "macOS would not open the Keyzen. Another app may be using it.")
-        case SaveError.deviceChanged:
+        case EditSession.SessionError.deviceChanged:
             String(localized: "The Keyzen changed since it was last read. Reload and try again.")
         case ProfileError.unsupportedVersion(let v):
             String(localized: "This firmware uses profile format \(Int(v)), which is not supported yet.")

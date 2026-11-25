@@ -1,5 +1,5 @@
 /// Payload of BUTTON_BIND (10): replaces one action of one onboard button. Values are big-endian.
-public struct ButtonBind: Equatable, Sendable {
+public struct ButtonBind: OnboardEdit, Equatable {
     public enum Press: UInt8, Sendable { case single = 0, long, double }
 
     public var profile, button: UInt8
@@ -48,24 +48,12 @@ public struct ButtonBind: Equatable, Sendable {
         return .button(actions, featureDelay: feature, doubleDelay: double)
     }
 
-    /// True when `after` differs from `before` by exactly this bind.
-    public func explains(before: [Profile], after: [Profile]) -> Bool {
-        guard before.count == after.count else { return false }
-        var found = false
-        for (b, a) in zip(before, after) {
-            guard b.index == a.index, b.name == a.name, b.settings == a.settings, b.payloadVersion == a.payloadVersion,
-                  b.inputs.count == a.inputs.count else { return false }
-            for (x, y) in zip(b.inputs, a.inputs) {
-                if a.index == profile, x.id == button, y.id == button {
-                    found = true
-                    var types = x.types
-                    types[Int(press.rawValue)] = action.type
-                    guard y.body == applied(to: x), y.types == types, x.pinOne == y.pinOne, x.pinTwo == y.pinTwo else { return false }
-                } else if x != y {
-                    return false
-                }
-            }
-        }
-        return found
+    public var message: (type: MessageType, payload: [UInt8]) { (.buttonBind, payload) }
+
+    public func apply(to p: inout Profile) -> Bool {
+        guard let i = p.inputs.firstIndex(where: { $0.id == button }), let body = applied(to: p.inputs[i]) else { return false }
+        p.inputs[i].types[Int(press.rawValue)] = action.type
+        p.inputs[i].body = body
+        return true
     }
 }
