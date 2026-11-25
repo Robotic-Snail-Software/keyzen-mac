@@ -13,6 +13,7 @@ final class ProfileLibrary {
     }
 
     private(set) var entries: [Entry] = []
+    private(set) var saveState = KeyzenModel.SaveState.idle
     @ObservationIgnored private let folder: URL
 
     init(folder: URL = .applicationSupportDirectory.appending(path: "Keyzen/Software Profiles", directoryHint: .isDirectory)) {
@@ -47,6 +48,57 @@ final class ProfileLibrary {
         }
         sort()
         return added
+    }
+
+    /// Replaces a stored profile. The old file stays until the new one is written.
+    func update(_ document: ProfileDocument) throws {
+        guard let i = entries.firstIndex(where: { $0.id == document.id }) else { return }
+        try AzeronFile.write([document]).write(to: entries[i].url, options: .atomic)
+        entries[i] = Entry(document: document, profile: AzeronFile.profile(from: document), url: entries[i].url)
+        sort()
+    }
+
+    func clearSaveState() { saveState = .idle }
+
+    /// Applies edits to a stored profile. Returns the new version when it was saved.
+    func save(_ edits: [any OnboardEdit], to id: String) -> Entry? {
+        do {
+            guard let entry = entries.first(where: { $0.id == id }), let changed = try entry.document.applying(edits) else {
+                saveState = .failed(String(localized: "This change can't be saved in this profile."))
+                return nil
+            }
+            try update(changed)
+            saveState = .saved
+            return entries.first { $0.id == id }
+        } catch {
+            saveState = .failed(TransferText.describe(error))
+            return nil
+        }
+    }
+
+    /// Creates an empty profile and returns its id.
+    func create() throws -> String {
+        let document = try AzeronFile.document(from: .blank(name: unusedName(String(localized: "New Profile"))))
+        try add([document])
+        return document.id
+    }
+
+    func duplicate(_ id: String) throws -> String? {
+        guard let entry = entries.first(where: { $0.id == id }) else { return nil }
+        let copy = entry.document.duplicated(name: unusedName(entry.document.name))
+        try add([copy])
+        return copy.id
+    }
+
+    func unusedName(_ base: String) -> String {
+        let used = Set(entries.map(\.document.name))
+        guard used.contains(base) else { return base }
+        for n in 2... {
+            let suffix = " \(n)"
+            let name = String(base.prefix(ProfileDocument.maximumNameLength - suffix.count)) + suffix
+            if !used.contains(name) { return name }
+        }
+        return base
     }
 
     func remove(_ id: String) throws {

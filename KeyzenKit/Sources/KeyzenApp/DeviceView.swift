@@ -4,7 +4,7 @@ import SwiftUI
 struct DevicePane: View {
     let model: KeyzenModel
     let profile: Profile
-    let isEditable: Bool
+    let target: EditTarget
     @State private var selection: UInt8?
     @AppStorage("stickOnLeft") private var stickOnLeft = false
 
@@ -13,7 +13,7 @@ struct DevicePane: View {
             VStack {
                 DeviceMap(
                     layout: stickOnLeft ? .stickOnLeft : .stickOnRight,
-                    labels: Dictionary(uniqueKeysWithValues: profile.inputs.map { ($0.id, $0.keyLabel) }),
+                    labels: Dictionary(profile.inputs.map { ($0.id, $0.keyLabel) }, uniquingKeysWith: { first, _ in first }),
                     live: model.live,
                     selection: $selection)
                 Toggle("Stick on the left", isOn: $stickOnLeft).padding(.top, 8)
@@ -21,13 +21,8 @@ struct DevicePane: View {
             .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
-            if isEditable {
-                Inspector(model: model, profileIndex: profile.index, input: profile.inputs.first { $0.id == selection })
-                    .frame(width: 260)
-            } else {
-                ReadOnlyInspector(row: profile.inputs.first { $0.id == selection }.map(InputRowValue.init))
-                    .frame(width: 260)
-            }
+            Inspector(target: target, profileIndex: profile.index, input: profile.inputs.first { $0.id == selection })
+                .frame(width: 260)
         }
     }
 }
@@ -140,38 +135,17 @@ struct StickDot: View {
     }
 }
 
-struct ReadOnlyInspector: View {
-    let row: InputRowValue?
-
-    var body: some View {
-        if let row {
-            Form {
-                Section(row.id == DeviceLayout.stickClickID ? "Stick Click" : "Button \(Int(row.id))") {
-                    LabeledContent("Single", value: row.press)
-                    LabeledContent("Long", value: row.long)
-                    LabeledContent("Double", value: row.double)
-                }
-                Text("Software profiles can be viewed, imported and exported. Editing and using them comes later.")
-                    .foregroundStyle(.secondary)
-            }
-            .formStyle(.grouped)
-        } else {
-            ContentUnavailableView("Select a Key", systemImage: "hand.tap")
-        }
-    }
-}
-
 struct Inspector: View {
-    let model: KeyzenModel
+    let target: EditTarget
     let profileIndex: UInt8
     let input: Input?
 
     var body: some View {
         if let input, case .button(let actions, let featureDelay, let doubleDelay) = input.body, actions.count == 3, input.id != 21 {
             BindingEditor(
-                model: model, profileIndex: profileIndex, button: input.id, pinOne: input.pinOne, pinTwo: input.pinTwo,
+                target: target, profileIndex: profileIndex, button: input.id, pinOne: input.pinOne, pinTwo: input.pinTwo,
                 actions: actions, featureDelay: featureDelay, doubleDelay: doubleDelay)
-                .id("\(profileIndex)-\(input.id)")
+                .id("\(target.id)-\(input.id)")
         } else if input != nil {
             ContentUnavailableView("Not Editable Yet", systemImage: "lock", description: Text("Only keyboard bindings on buttons can be changed so far."))
         } else {
@@ -181,7 +155,7 @@ struct Inspector: View {
 }
 
 struct BindingEditor: View {
-    let model: KeyzenModel
+    let target: EditTarget
     let profileIndex, button, pinOne, pinTwo: UInt8
     let actions: [ButtonAction]
     let featureDelay, doubleDelay: Int
@@ -193,7 +167,7 @@ struct BindingEditor: View {
         var bind = ButtonBind(profile: profileIndex, button: button, press: press, pinOne: pinOne, pinTwo: pinTwo, action: draft.action)
         bind.featureDelay = press == .long ? draft.delay : featureDelay
         bind.doubleDelay = press == .double ? draft.delay : doubleDelay
-        Task { await model.save([bind]) }
+        Task { await target.save([bind]) }
     }
 
     var body: some View {
@@ -208,29 +182,31 @@ struct BindingEditor: View {
                 .labelsHidden()
             }
             if let draft = BindingDraft(actions[Int(press.rawValue)], press: press, delay: delay(press)) {
-                DraftEditor(original: draft, press: press, isSaving: model.saveState == .saving, save: save)
+                DraftEditor(original: draft, press: press, saveTitle: target.saveTitle, isSaving: target.state == .saving, save: save)
                     .id(press)
-                SaveStatus(state: model.saveState)
+                SaveStatus(state: target.state, savedText: target.savedText)
             } else {
                 Text("This binding uses features that can't be edited yet.")
             }
         }
         .formStyle(.grouped)
-        .onChange(of: press) { model.clearSaveState() }
-        .onAppear { model.clearSaveState() }
+        .onChange(of: press) { target.clear() }
+        .onAppear { target.clear() }
     }
 }
 
 struct DraftEditor: View {
     let original: BindingDraft
     let press: ButtonBind.Press
+    let saveTitle: LocalizedStringResource
     let isSaving: Bool
     let save: (BindingDraft) -> Void
     @State private var draft: BindingDraft
 
-    init(original: BindingDraft, press: ButtonBind.Press, isSaving: Bool, save: @escaping (BindingDraft) -> Void) {
+    init(original: BindingDraft, press: ButtonBind.Press, saveTitle: LocalizedStringResource, isSaving: Bool, save: @escaping (BindingDraft) -> Void) {
         self.original = original
         self.press = press
+        self.saveTitle = saveTitle
         self.isSaving = isSaving
         self.save = save
         _draft = State(initialValue: original)
@@ -261,7 +237,7 @@ struct DraftEditor: View {
         }
         .disabled(!draft.isAssigned)
         Section {
-            Button("Save to Keyzen") { save(draft) }
+            Button { save(draft) } label: { Text(saveTitle) }
                 .disabled(isSaving || !draft.isValid || draft == original)
             if !draft.isValid {
                 Text("Use up to three modifiers. Times must be 1 to 65535 ms, and turbo 1 to 255 ms.")
@@ -274,12 +250,13 @@ struct DraftEditor: View {
 
 struct SaveStatus: View {
     let state: KeyzenModel.SaveState
+    let savedText: LocalizedStringResource
 
     var body: some View {
         switch state {
         case .idle: EmptyView()
         case .saving: ProgressView("Saving and checking…")
-        case .saved: Label("Saved and verified", systemImage: "checkmark.circle")
+        case .saved: Label { Text(savedText) } icon: { Image(systemName: "checkmark.circle") }
         case .failed(let message): Label(message, systemImage: "exclamationmark.triangle")
         }
     }

@@ -10,7 +10,7 @@ struct RootView: View {
     @State private var exportName = ""
     @State private var message: String?
     @State private var pendingCopy: PendingCopy?
-    @State private var renaming: Profile?
+    @State private var renaming: Renaming?
 
     private func prepareCopy(_ id: String, _ index: UInt8) {
         guard let entry = library.entries.first(where: { $0.id == id }), let target = model.profile(index) else { return }
@@ -30,6 +30,42 @@ struct RootView: View {
         case .idle, .saving: break
         }
         model.clearSaveState()
+    }
+
+    private func finishRename(_ item: Renaming, _ name: String) {
+        switch item.kind {
+        case .onboard(let index):
+            guard let edit = RenameEdit(profile: index, name: name) else { return }
+            Task { await apply([edit], done: String(localized: "Renamed and verified.")) }
+        case .software(let id):
+            guard let name = ProfileDocument.validName(name), let entry = library.entries.first(where: { $0.id == id }) else { return }
+            attempt { try library.update(entry.document.renamed(name)) }
+        }
+    }
+
+    private func attempt(_ work: () throws -> Void) {
+        do { try work() } catch { message = TransferText.describe(error) }
+    }
+
+    private func create() {
+        attempt {
+            let id = try library.create()
+            selection = .software(id)
+            if let entry = library.entries.first(where: { $0.id == id }) { renaming = Renaming(kind: .software(id), name: entry.document.name) }
+        }
+    }
+
+    private func saveAsSoftware(_ profile: Profile) {
+        attempt {
+            let document = try AzeronFile.document(from: profile)
+            let named = document.renamed(library.unusedName(document.name))
+            try library.add([named])
+            selection = .software(named.id)
+        }
+    }
+
+    private func duplicate(_ id: String) {
+        attempt { if let copy = try library.duplicate(id) { selection = .software(copy) } }
     }
 
     private func export() {
@@ -72,12 +108,15 @@ struct RootView: View {
 
     var body: some View {
         NavigationSplitView {
-            ProfileSidebar(model: model, library: library, selection: $selection, message: $message, copy: prepareCopy) { renaming = $0 }
+            ProfileSidebar(model: model, library: library, selection: $selection, message: $message,
+                           copy: prepareCopy, rename: { renaming = $0 }, duplicate: duplicate, saveAsSoftware: saveAsSoftware)
                 .navigationSplitViewColumnWidth(min: 190, ideal: 220)
         } detail: {
             DetailPane(model: model, library: library, selection: selection)
         }
         .toolbar {
+            Button("New Profile", systemImage: "plus", action: create)
+                .help("Create a software profile")
             Button("Import", systemImage: "square.and.arrow.down") { isImporting = true }
                 .help("Import profiles from the Windows or Linux app")
             Button("Export", systemImage: "square.and.arrow.up", action: export)
@@ -107,11 +146,8 @@ struct RootView: View {
             } message: { copy in
                 Text(copy.warning)
             }
-        .sheet(item: $renaming) { profile in
-            RenameSheet(current: profile.name) { name in
-                guard let edit = RenameEdit(profile: profile.index, name: name) else { return }
-                Task { await apply([edit], done: String(localized: "Renamed and verified.")) }
-            }
+        .sheet(item: $renaming) { item in
+            RenameSheet(renaming: item) { name in finishRename(item, name) }
         }
         .overlay {
             if model.saveState == .saving {
@@ -132,7 +168,9 @@ struct ProfileSidebar: View {
     @Binding var selection: ProfileSelection?
     @Binding var message: String?
     let copy: (String, UInt8) -> Void
-    let rename: (Profile) -> Void
+    let rename: (Renaming) -> Void
+    let duplicate: (String) -> Void
+    let saveAsSoftware: (Profile) -> Void
 
     private var isBusy: Bool { model.phase != .ready || model.saveState == .saving }
 
@@ -168,7 +206,9 @@ struct ProfileSidebar: View {
                 ForEach(model.profiles, id: \.index) { profile in
                     Label(profile.name, systemImage: "keyboard").tag(ProfileSelection.onboard(profile.index))
                         .contextMenu {
-                            Button("Rename…", systemImage: "pencil") { rename(profile) }.disabled(isBusy)
+                            Button("Rename…", systemImage: "pencil") { rename(Renaming(kind: .onboard(profile.index), name: profile.name)) }
+                                .disabled(isBusy)
+                            Button("Save as Software Profile", systemImage: "plus.square.on.square") { saveAsSoftware(profile) }
                         }
                 }
             }
@@ -188,6 +228,10 @@ struct ProfileSidebar: View {
                                 }
                             }
                             .disabled(isBusy || model.profiles.isEmpty)
+                            Button("Rename…", systemImage: "pencil") {
+                                rename(Renaming(kind: .software(entry.id), name: entry.document.name))
+                            }
+                            Button("Duplicate", systemImage: "plus.square.on.square") { duplicate(entry.id) }
                             Button("Move to Trash", systemImage: "trash", role: .destructive) { remove(entry.id) }
                         }
                 }
@@ -214,7 +258,7 @@ struct DetailPane: View {
     var body: some View {
         if case .software(let id) = selection {
             if let entry = library.entries.first(where: { $0.id == id }) {
-                ProfileDetail(model: model, profile: entry.profile, isEditable: false).navigationTitle(entry.document.name)
+                ProfileDetail(model: model, profile: entry.profile, target: .software(library, id, model)).navigationTitle(entry.document.name)
             } else {
                 ContentUnavailableView("Select a Profile", systemImage: "keyboard")
             }
@@ -238,7 +282,7 @@ struct OnboardPane: View {
             ContentUnavailableView("Can't Read Keyzen", systemImage: "cable.connector.slash", description: Text(message))
         case .ready:
             if let profile = model.profile(index) {
-                ProfileDetail(model: model, profile: profile, isEditable: true).navigationTitle(profile.name)
+                ProfileDetail(model: model, profile: profile, target: .onboard(model, profile.index)).navigationTitle(profile.name)
             } else {
                 ContentUnavailableView("Select a Profile", systemImage: "keyboard")
             }
@@ -249,17 +293,17 @@ struct OnboardPane: View {
 struct ProfileDetail: View {
     let model: KeyzenModel
     let profile: Profile
-    let isEditable: Bool
+    let target: EditTarget
 
     var body: some View {
         TabView {
-            DevicePane(model: model, profile: profile, isEditable: isEditable)
+            DevicePane(model: model, profile: profile, target: target)
                 .tabItem { Text("Device") }
             InputTable(rows: profile.inputs.map(InputRowValue.init))
                 .tabItem { Text("List") }
-            StickTab(model: model, profile: profile, isEditable: isEditable)
+            StickTab(profile: profile, target: target)
                 .tabItem { Text("Stick") }
-            LightingTab(model: model, profile: profile, isEditable: isEditable)
+            LightingTab(profile: profile, target: target)
                 .tabItem { Text("Lighting & Sensor") }
         }
         .padding()
@@ -267,17 +311,12 @@ struct ProfileDetail: View {
 }
 
 struct StickTab: View {
-    let model: KeyzenModel
     let profile: Profile
-    let isEditable: Bool
+    let target: EditTarget
 
     var body: some View {
         if let input = profile.inputs.first(where: { $0.id == DeviceLayout.stickID }), case .stick(let settings) = input.body {
-            if isEditable {
-                StickEditor(model: model, profileIndex: profile.index, type: input.types[0], original: settings).id(profile.index)
-            } else {
-                StickPane(settings: settings)
-            }
+            StickEditor(target: target, profileIndex: profile.index, type: input.types[0], original: settings).id(target.id)
         } else {
             StickPane(settings: nil)
         }
@@ -285,13 +324,12 @@ struct StickTab: View {
 }
 
 struct LightingTab: View {
-    let model: KeyzenModel
     let profile: Profile
-    let isEditable: Bool
+    let target: EditTarget
 
     var body: some View {
-        if isEditable, let settings = profile.settings {
-            LightingEditor(model: model, original: LightingEdit(profile: profile.index, settings: settings)).id(profile.index)
+        if let settings = profile.settings {
+            LightingEditor(target: target, original: LightingEdit(profile: profile.index, settings: settings)).id(target.id)
         } else {
             LightingPane(settings: profile.settings)
         }

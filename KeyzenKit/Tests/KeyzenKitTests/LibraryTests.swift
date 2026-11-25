@@ -32,4 +32,23 @@ import Testing
         #expect(!TransferText.fileName("../x").contains("/"))
         #expect(TransferText.fileName("..") == "azeron-profiles")
     }
+
+    @Test func createEditDuplicateAndReload() throws {
+        let folder = Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = ProfileLibrary(folder: folder)
+        let id = try library.create()
+        #expect(try library.create() != id)
+        #expect(Set(library.entries.map(\.document.name)) == ["New Profile", "New Profile 2"])
+        let bind = ButtonBind(profile: 0, button: 1, press: .long, pinOne: 2, pinTwo: 255, action: ButtonAction(type: 1, keys: [0xE002, 0xF01E]))
+        let saved = try #require(library.save([bind], to: id))
+        guard case .button(let a, _, _) = saved.profile.inputs[0].body else { Issue.record("not a button"); return }
+        #expect(a[1].keys == [0xE002, 0xF01E, 0, 0] && a[0].inputType == InputType.none)
+        let copy = try #require(try library.duplicate(id))
+        #expect(copy != id)
+        let again = ProfileLibrary(folder: folder)
+        again.load()
+        #expect(again.entries.count == 3)
+        #expect(again.entries.first { $0.id == id }?.document == saved.document)
+    }
 }

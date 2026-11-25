@@ -88,7 +88,7 @@ public enum AzeronFile {
         return document
     }
 
-    private static func inputJSON(_ input: Input) throws -> JSONValue {
+    static func inputJSON(_ input: Input) throws -> JSONValue {
         func strings(_ n: Int) -> JSONValue { .array(Array(repeating: .string("0"), count: n)) }
         let macro = JSONValue.object(["repeat": .bool(false), "steps": .array([]), "v": .int(1)])
         var json: [String: JSONValue] = [
@@ -183,7 +183,7 @@ public enum AzeronFile {
         ])
     }
 
-    private static func settingsJSON(_ s: ProfileSettings) -> JSONValue {
+    static func settingsJSON(_ s: ProfileSettings) -> JSONValue {
         .object([
             "profileSensitivitySettings": .object([
                 "currentSensitivityIndex": .int(s.sensitivityIndex), "sensitivityValues": .array(s.sensitivities.map { .int($0) }),
@@ -205,7 +205,9 @@ public enum AzeronFile {
     /// A best effort view of a document. Bindings that are not understood keep their type and have no keys.
     public static func profile(from document: ProfileDocument) -> Profile {
         var profile = Profile(index: 0, name: document.name, payloadVersion: 0)
-        profile.inputs = (document.json["inputs"]?.array ?? []).compactMap(input)
+        // Ids must be unique. A file may repeat one; the first wins.
+        var seen = Set<UInt8>()
+        profile.inputs = (document.json["inputs"]?.array ?? []).compactMap(input).filter { seen.insert($0.id).inserted }
         profile.settings = document.json["profileSettings"].flatMap(settings)
         return profile
     }

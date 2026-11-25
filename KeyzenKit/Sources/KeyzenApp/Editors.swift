@@ -23,14 +23,40 @@ extension RGB {
     }
 }
 
+/// Where an editor saves: the keypad or a software profile.
+struct EditTarget {
+    /// Distinguishes profiles, so unsaved changes never carry over.
+    let id: String
+    let saveTitle: LocalizedStringResource
+    let savedText: LocalizedStringResource
+    let state: KeyzenModel.SaveState
+    let save: @MainActor ([any OnboardEdit]) async -> Void
+    let clear: @MainActor () -> Void
+
+    @MainActor
+    static func onboard(_ model: KeyzenModel, _ index: UInt8) -> EditTarget {
+        EditTarget(id: "onboard-\(index)", saveTitle: "Save to Keyzen", savedText: "Saved and verified", state: model.saveState,
+                   save: { await model.save($0) }, clear: { model.clearSaveState() })
+    }
+
+    @MainActor
+    static func software(_ library: ProfileLibrary, _ id: String, _ model: KeyzenModel) -> EditTarget {
+        EditTarget(id: "software-" + id, saveTitle: "Save", savedText: "Saved", state: library.saveState, save: { edits in
+            guard let entry = library.save(edits, to: id), model.activeSoftwareID == id else { return }
+            // Use the new version right away when the profile is running.
+            _ = await model.use(entry.profile, id: id)
+        }, clear: { library.clearSaveState() })
+    }
+}
+
 struct LightingEditor: View {
-    let model: KeyzenModel
+    let target: EditTarget
     let original: LightingEdit
     @State private var draft: LightingEdit
     @Environment(\.self) private var environment
 
-    init(model: KeyzenModel, original: LightingEdit) {
-        self.model = model
+    init(target: EditTarget, original: LightingEdit) {
+        self.target = target
         self.original = original
         _draft = State(initialValue: original)
     }
@@ -62,25 +88,25 @@ struct LightingEditor: View {
                 }
             }
             Section {
-                Button("Save to Keyzen") { Task { await model.save([draft]) } }
-                    .disabled(draft == original || model.saveState == .saving)
-                SaveStatus(state: model.saveState)
+                Button { Task { await target.save([draft]) } } label: { Text(target.saveTitle) }
+                    .disabled(draft == original || target.state == .saving)
+                SaveStatus(state: target.state, savedText: target.savedText)
             }
         }
         .formStyle(.grouped)
         .onChange(of: original) { draft = original }
-        .onAppear { model.clearSaveState() }
+        .onAppear { target.clear() }
     }
 }
 
 struct StickEditor: View {
-    let model: KeyzenModel
+    let target: EditTarget
     let profileIndex, type: UInt8
     let original: StickSettings
     @State private var draft: StickSettings
 
-    init(model: KeyzenModel, profileIndex: UInt8, type: UInt8, original: StickSettings) {
-        self.model = model
+    init(target: EditTarget, profileIndex: UInt8, type: UInt8, original: StickSettings) {
+        self.target = target
         self.profileIndex = profileIndex
         self.type = type
         self.original = original
@@ -118,17 +144,19 @@ struct StickEditor: View {
                 Toggle("Invert vertical", isOn: $draft.invertY)
             }
             Section {
-                Button("Save to Keyzen") {
+                Button {
                     let pending = edits
-                    Task { await model.save(pending) }
+                    Task { await target.save(pending) }
+                } label: {
+                    Text(target.saveTitle)
                 }
-                .disabled(edits.isEmpty || model.saveState == .saving)
-                SaveStatus(state: model.saveState)
+                .disabled(edits.isEmpty || target.state == .saving)
+                SaveStatus(state: target.state, savedText: target.savedText)
             }
         }
         .formStyle(.grouped)
         .onChange(of: original) { draft = original }
-        .onAppear { model.clearSaveState() }
+        .onAppear { target.clear() }
     }
 }
 
@@ -151,24 +179,50 @@ struct StickKeyPicker: View {
     }
 }
 
+/// A profile being renamed.
+struct Renaming: Identifiable {
+    enum Kind { case onboard(UInt8), software(String) }
+    let kind: Kind
+    let name: String
+
+    var id: String {
+        switch kind {
+        case .onboard(let index): "onboard-\(index)"
+        case .software(let id): "software-" + id
+        }
+    }
+
+    func isValid(_ text: String) -> Bool {
+        switch kind {
+        case .onboard: RenameEdit(profile: 0, name: text) != nil
+        case .software: ProfileDocument.validName(text) != nil
+        }
+    }
+
+    var hint: String {
+        switch kind {
+        case .onboard: String(localized: "Up to \(RenameEdit.maximumLength) letters, numbers and symbols, without accents.")
+        case .software: String(localized: "Up to \(ProfileDocument.maximumNameLength) characters.")
+        }
+    }
+}
+
 struct RenameSheet: View {
-    let current: String
+    let renaming: Renaming
     let rename: (String) -> Void
     @State private var name: String
     @Environment(\.dismiss) private var dismiss
 
-    init(current: String, rename: @escaping (String) -> Void) {
-        self.current = current
+    init(renaming: Renaming, rename: @escaping (String) -> Void) {
+        self.renaming = renaming
         self.rename = rename
-        _name = State(initialValue: current)
+        _name = State(initialValue: renaming.name)
     }
-
-    private var isValid: Bool { RenameEdit(profile: 0, name: name) != nil }
 
     var body: some View {
         Form {
             TextField("Name", text: $name)
-            Text("Up to \(RenameEdit.maximumLength) letters, numbers and symbols, without accents.")
+            Text(renaming.hint)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -181,7 +235,7 @@ struct RenameSheet: View {
                     rename(name)
                     dismiss()
                 }
-                .disabled(!isValid || name == current)
+                .disabled(!renaming.isValid(name) || name == renaming.name)
             }
         }
     }

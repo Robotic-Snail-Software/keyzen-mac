@@ -117,9 +117,11 @@ final class DeviceSession: @unchecked Sendable {
             // Sent here rather than in the input callback.
             let pressed = presses
             presses = []
-            for event in pressed {
-                for message in engine?.handle(event) ?? [] { try device.send(message.type, payload: message.payload) }
-            }
+            let now = ProcessInfo.processInfo.systemUptime
+            var messages: [SoftwareEngine.Message] = []
+            for event in pressed { messages += engine?.handle(event, at: now) ?? [] }
+            messages += engine?.tick(at: now) ?? []
+            for message in messages { try device.send(message.type, payload: message.payload) }
             // Stick reports arrive faster than the screen updates, so only the latest one is passed on.
             if let stick, stick != sentStick {
                 continuation.yield(stick)

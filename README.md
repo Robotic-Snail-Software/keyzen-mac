@@ -22,14 +22,15 @@ format the app does not support, in which case it reports that and stops.
 | Export profiles as JSON for the Windows and Linux app | Implemented, not yet imported there |
 | Rename onboard profiles; edit stick and lighting | Implemented; commands tested on hardware, screens being tested |
 | Copy a software profile over an onboard one | Implemented; commands tested on hardware, screens being tested |
-| Use a software profile from the Mac: single-press keyboard, mouse and gamepad bindings | Implemented, being tested |
+| Create, duplicate, rename and edit software profiles | Implemented, being tested |
+| Use a software profile from the Mac: single, long and double press of keyboard, mouse and gamepad bindings | Implemented, being tested |
 | Check for updates | Implemented; there are no releases yet |
 | Sensor and sensitivity settings | View only |
 | Firmware updates | Planned, last |
 
 ### Roadmap
 
-- [ ] Software profiles: editing, long and double press, macros, layering and lighting
+- [ ] Software profiles: macros, layering and lighting while in use
 - [ ] Profile icons and backgrounds in archives
 - [ ] Switch software profiles automatically per app
 - [ ] Edit sensor settings and the remaining stick options
@@ -73,7 +74,9 @@ Releases will be on GitHub only, not the Mac App Store.
    this app holds it while open.
 2. Open the app. It reads the profiles stored on the keypad.
 3. Pick a profile, click a key, choose a binding and save. The Stick and Lighting & Sensor tabs work the same way.
-4. Control-click an onboard profile to rename it.
+4. Control-click an onboard profile to rename it or save a copy as a software profile.
+5. Use the + button for a new software profile. Software profiles are stored on this Mac; editing one does not touch the
+   keypad unless it is in use.
 
 Before each save the app checks that the keypad has not changed and writes a record of its key bindings to
 `~/Library/Application Support/Keyzen/Backups`. Afterwards it reads everything back. If the result is not what it expected,
@@ -87,8 +90,8 @@ it tries to put the old settings back and tells you. It cannot restore from the 
 - **Copy to Keyzen**, in a software profile's context menu, replaces an onboard profile's bindings, stick and lighting. Bindings
   the app can't store yet, such as macros, are cleared, and it lists those buttons before you confirm.
 
-- **Use This Profile**, in the same menu, runs a software profile while the app is open. Only single presses run so far.
-  The profile's stick settings are sent too. The keypad returns to its onboard profiles when you stop, quit or the Mac
+- **Use This Profile**, in the same menu, runs a software profile while the app is open. Single, long and
+  double presses run; macros and layering don't yet. The profile's stick settings are sent too. The keypad returns to its onboard profiles when you stop, quit or the Mac
   sleeps. If the app is killed, reopen it or replug the keypad to bring the onboard profiles back.
 
 ### Updates
