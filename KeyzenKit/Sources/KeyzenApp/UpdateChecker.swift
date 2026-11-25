@@ -9,8 +9,8 @@ final class UpdateChecker {
 
     static let automaticKey = "checkForUpdates"
     private static let lastCheckKey = "lastUpdateCheck"
-    nonisolated static let releasesPage = "https://github.com/jmcsmith/keyzen-mac/releases"
-    private static let endpoint = URL(string: "https://api.github.com/repos/jmcsmith/keyzen-mac/releases/latest")
+    nonisolated static let releasesPage = "https://github.com/Robotic-Snail-Software/keyzen-mac/releases"
+    private static let endpoint = URL(string: "https://api.github.com/repos/Robotic-Snail-Software/keyzen-mac/releases/latest")
 
     private(set) var outcome: Outcome?
     private(set) var isChecking = false

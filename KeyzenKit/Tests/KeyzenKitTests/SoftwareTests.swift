@@ -52,7 +52,7 @@ import Testing
 }
 
 @Suite struct UpdateTests {
-    static func outcome(_ tag: String, _ current: String, url: String = "https://github.com/jmcsmith/keyzen-mac/releases/tag/x", extra: String = "") -> UpdateChecker.Outcome {
+    static func outcome(_ tag: String, _ current: String, url: String = "https://github.com/Robotic-Snail-Software/keyzen-mac/releases/tag/x", extra: String = "") -> UpdateChecker.Outcome {
         UpdateChecker.interpret(Data(#"{"tag_name":"\#(tag)","html_url":"\#(url)"\#(extra)}"#.utf8), status: 200, current: current)
     }
 
@@ -70,7 +70,7 @@ import Testing
         #expect(UpdateChecker.interpret(Data("x".utf8), status: 200, current: "1.0") == .failed)
     }
 
-    @Test(arguments: ["https://evil.example/x", "https://github.com/jmcsmith/keyzen-mac/releases.evil.example", "javascript:alert(1)"])
+    @Test(arguments: ["https://evil.example/x", "https://github.com/Robotic-Snail-Software/keyzen-mac/releases.evil.example", "javascript:alert(1)"])
     func neverOpensOtherSites(url: String) {
         guard case .available(let u) = Self.outcome("v2.0", "1.0", url: url) else { Issue.record("expected update"); return }
         #expect(u.page.absoluteString == UpdateChecker.releasesPage)

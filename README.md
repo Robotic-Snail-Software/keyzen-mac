@@ -53,7 +53,7 @@ The app opens only the keypad's configuration interface, so it does not need Inp
 ## Build and run
 
 ```sh
-git clone https://github.com/jmcsmith/keyzen-mac.git
+git clone https://github.com/Robotic-Snail-Software/keyzen-mac.git
 cd keyzen-mac/KeyzenKit
 swift test
 ./build-app.sh
