@@ -1,0 +1,22 @@
+.DS_Store
+.build/
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# Vendor installers and firmware must never be committed.
+*.exe
+*.AppImage
+*.bin
+
+# Personal keypad backups and local reverse engineering tools.
+backups/
+tools/
+
+# Signing material.
+*.p12
+*.p8
+*.cer
+*.mobileprovision
+.env*
