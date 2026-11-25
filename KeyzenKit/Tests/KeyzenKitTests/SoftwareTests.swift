@@ -34,11 +34,20 @@ import Testing
         #expect(SoftwareEngine.leave.last?.payload == [1])
     }
 
+    @Test func stickMessageLayout() throws {
+        let stick = try #require(SoftwareEngine(profile: try Self.profile()).stick)
+        #expect(stick.type == .softwareAnalogSettings)
+        #expect(stick.payload.count == 2 + 8 + 25 + 96)
+        #expect(stick.payload[0...1] == [4, 0])
+        #expect(stick.payload[10...12] == [45, 45, 0])
+        #expect(stick.payload[35...36] == [0xF0, 0x1A])
+    }
+
     @Test func reportsWhatItCannotRun() throws {
         var p = try Self.profile()
         p.inputs[0].body = .button([ButtonAction(type: 16), ButtonAction(type: 11), ButtonAction(type: 11)], featureDelay: 0, doubleDelay: 0)
         let engine = SoftwareEngine(profile: p)
-        #expect(engine.unsupported == [1, 24])
+        #expect(engine.unsupported == [1])
     }
 }
 

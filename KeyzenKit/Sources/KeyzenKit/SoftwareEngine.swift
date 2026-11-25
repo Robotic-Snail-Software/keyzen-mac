@@ -13,7 +13,12 @@ public struct SoftwareEngine: Sendable {
 
     public init(profile: Profile) {
         var actions: [UInt8: ButtonAction] = [:], unsupported: [UInt8] = []
+        var stick: Message?
         for input in profile.inputs where input.id != 21 {
+            if case .stick(let settings) = input.body {
+                stick = Self.stickMessage(type: input.types[0], settings)
+                continue
+            }
             guard case .button(let all, _, _) = input.body, let single = all.first else {
                 unsupported.append(input.id)
                 continue
@@ -24,9 +29,20 @@ public struct SoftwareEngine: Sendable {
         }
         self.actions = actions
         self.unsupported = unsupported
+        self.stick = stick
     }
 
     public static let enter: [Message] = [(.modeSwitch, [0])]
+    /// Applies the profile's stick settings, or nothing when it has none. Lasts until the keypad leaves software mode.
+    public let stick: Message?
+
+    static func stickMessage(type: UInt8, _ s: StickSettings) -> Message {
+        let keys = StickKeysEdit(profile: 0, type: type, settings: s).message.payload
+        let options = StickOptionsEdit(profile: 0, settings: s).message.payload
+        // Type, release flag, four limits, options, then keys.
+        return (.softwareAnalogSettings, [type, 0] + keys[2..<10] + options[1...] + keys[10...])
+    }
+
     /// Releases everything, then returns to the onboard profiles.
     public static let leave: [Message] = [(.releaseSoftwareButtons, []), (.modeSwitch, [1])]
 

@@ -50,7 +50,9 @@ Message IDs 1-60: see `KeyzenKit/Sources/KeyzenKit/MessageType.swift`. 12 (reset
   other types and fields are [static]:
   - press: `[1, type, 0, button, has other actions, hold, u16 hold time, turbo, u16 turbo interval, trigger, 7 x u16 codes]`
   - release: `[0, type, 0, button, 0, 0]`
-- 42 releases all software buttons. 38 sets the stick: `[type, release, then as 45 and 50 combined]` [static].
+- 42 releases all software buttons. 38 sets the stick until the mode changes: type, release flag, the four limits
+  from 45, the options from 50, then the keys from 45. Acknowledged once per page; profiles unchanged [live]. Its effect on
+  movement has not been observed.
 
 ## Live input
 Not framed as packets: ASCII text ending in CR LF, then an empty report. `BP_<id>` pressed and `BR_<id>` released [live].

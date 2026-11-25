@@ -29,7 +29,7 @@ format the app does not support, in which case it reports that and stops.
 
 ### Roadmap
 
-- [ ] Software profiles: editing, long and double press, macros, layering, stick and lighting
+- [ ] Software profiles: editing, long and double press, macros, layering and lighting
 - [ ] Profile icons and backgrounds in archives
 - [ ] Switch software profiles automatically per app
 - [ ] Edit sensor settings and the remaining stick options
@@ -87,8 +87,8 @@ it tries to put the old settings back and tells you. It cannot restore from the 
 - **Copy to Keyzen**, in a software profile's context menu, replaces an onboard profile's bindings, stick and lighting. Bindings
   the app can't store yet, such as macros, are cleared, and it lists those buttons before you confirm.
 
-- **Use This Profile**, in the same menu, runs a software profile while the app is open. Only single presses run so far. The
-  stick does not use the profile's settings yet. The keypad returns to its onboard profiles when you stop, quit or the Mac
+- **Use This Profile**, in the same menu, runs a software profile while the app is open. Only single presses run so far.
+  The profile's stick settings are sent too. The keypad returns to its onboard profiles when you stop, quit or the Mac
   sleeps. If the app is killed, reopen it or replug the keypad to bring the onboard profiles back.
 
 ### Updates

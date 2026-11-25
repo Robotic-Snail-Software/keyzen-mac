@@ -41,12 +41,20 @@ final class DeviceSession: @unchecked Sendable {
         try await perform { [self] device in
             if engine != nil || profile == nil { leaveSoftwareMode(device) }
             guard let profile else { return }
-            for message in SoftwareEngine.enter { try device.send(message.type, payload: message.payload) }
-            guard device.waitForReply(to: .modeSwitch, timeout: 1) else {
+            // From here the keypad may be in software mode, so any error must bring it back.
+            do {
+                for message in SoftwareEngine.enter { try device.send(message.type, payload: message.payload) }
+                guard device.waitForReply(to: .modeSwitch, timeout: 1) else { throw SessionError.noReply }
+                let new = SoftwareEngine(profile: profile)
+                if let stick = new.stick {
+                    try device.send(stick.type, payload: stick.payload)
+                    device.waitForReply(to: stick.type, timeout: 1)
+                }
+                engine = new
+            } catch {
                 leaveSoftwareMode(device)
-                throw SessionError.noReply
+                throw error
             }
-            engine = SoftwareEngine(profile: profile)
         }
     }
 

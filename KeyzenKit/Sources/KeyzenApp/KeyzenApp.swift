@@ -31,8 +31,15 @@ struct KeyzenApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var model: KeyzenModel?
+    private var terminate: (any DispatchSourceSignal)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Quit normally when asked by a signal, so the keypad is returned to its onboard profiles.
+        signal(SIGTERM, SIG_IGN)
+        let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        source.setEventHandler { NSApplication.shared.terminate(nil) }
+        source.resume()
+        terminate = source
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(willSleep), name: NSWorkspace.willSleepNotification, object: nil)
     }
