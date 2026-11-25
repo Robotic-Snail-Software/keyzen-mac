@@ -79,7 +79,7 @@ public enum AzeronFile {
             "version": .int(1), "isSoftware": .bool(true), "isFavorite": .bool(false), "profileTags": .array([]),
             "metaData": .object([
                 "schemeName": .string("azeron-profile-v1"), "device": .int(Int(FirmwareInfo.keyzenDeviceType)),
-                "createdAt": date, "createdBy": .string("Keyzen for macOS"), "changedLogs": .array([]),
+                "createdAt": date, "createdBy": .string("Configurator for the Azeron Keyzen"), "changedLogs": .array([]),
             ]),
             "inputs": .array(try profile.inputs.map(inputJSON)),
         ]

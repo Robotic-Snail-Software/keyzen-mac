@@ -6,7 +6,7 @@ struct KeyzenApp: App {
     @State private var library = ProfileLibrary()
 
     var body: some Scene {
-        Window("Keyzen", id: "main") {
+        Window("Configurator for the Azeron Keyzen", id: "main") {
             RootView(model: model, library: library).frame(minWidth: 760, minHeight: 480)
         }
     }

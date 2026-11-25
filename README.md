@@ -1,4 +1,4 @@
-# Keyzen for macOS
+# Configurator for the Azeron Keyzen
 
 An unofficial, native macOS app for the Azeron Keyzen keypad, written in Swift and SwiftUI. Azeron's own software runs on
 Windows and Linux; this project aims to bring the same features to the Mac.
@@ -36,7 +36,7 @@ format the app does not support, in which case it reports that and stops.
 - [ ] Calibration
 - [ ] Themes and backgrounds
 - [ ] Restore from backups
-- [ ] Signed and notarized releases
+- [ ] Signed and notarized releases on GitHub
 - [ ] Firmware updates
 
 Only the Keyzen is supported. Other Azeron devices are not.
@@ -55,10 +55,14 @@ git clone https://github.com/jmcsmith/keyzen-mac.git
 cd keyzen-mac/KeyzenKit
 swift test
 ./build-app.sh
-open build/Keyzen.app
+open "build/Configurator for the Azeron Keyzen.app"
 ```
 
-`build-app.sh` signs the app ad hoc, for use on the Mac that built it. Signed and notarized releases are planned.
+`build-app.sh` signs the app ad hoc, for use on the Mac that built it.
+
+`release.sh` builds a universal app, signs it with a Developer ID certificate, has Apple notarize it and makes a ZIP. It needs
+the certificate and a `notarytool` profile in your keychain, and publishes nothing. No release has been made with it yet.
+Releases will be on GitHub only, not the Mac App Store.
 
 ## Using it
 
@@ -119,4 +123,6 @@ Do not add Azeron's installers, firmware, artwork or code to this repository, an
 
 ## License
 
-No license has been chosen yet, so all rights are reserved for now.
+[MIT](LICENSE). Copyright 2026 Robotic Snail Software LLC.
+
+The license covers this project's code only. It grants no rights to Azeron's names, software or firmware.
