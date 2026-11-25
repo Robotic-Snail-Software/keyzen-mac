@@ -18,11 +18,13 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/KeyzenApp"
 cp ../LICENSE "$app/Contents/Resources/LICENSE.txt"
+cp Icon/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 cat > "$app/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>KeyzenApp</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleIdentifier</key><string>com.roboticsnailsoftware.keyzen-mac</string>
 <key>CFBundleName</key><string>Configurator</string>
 <key>CFBundleDisplayName</key><string>Configurator for the Azeron Keyzen</string>

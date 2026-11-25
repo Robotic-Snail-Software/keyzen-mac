@@ -124,6 +124,7 @@ swift run keyzenctl profiles   # print onboard profiles
 | `KeyzenKit/Sources/KeyzenKit` | HID transport, packet and profile codec |
 | `KeyzenKit/Sources/KeyzenApp` | SwiftUI app |
 | `KeyzenKit/Sources/keyzenctl` | Command line tool |
+| `KeyzenKit/Icon` | App icon and the script that draws it |
 | `KeyzenKit/Tests` | Tests, using an anonymised capture |
 | `docs/PROTOCOL.md` | Notes on the HID protocol |
 
