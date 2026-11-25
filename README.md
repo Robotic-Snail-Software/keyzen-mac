@@ -1,35 +1,91 @@
 # Keyzen for macOS
 
-An unofficial, native macOS app for the Azeron Keyzen keypad. Early development.
+An unofficial, native macOS app for the Azeron Keyzen keypad, written in Swift and SwiftUI. Azeron's own software runs on
+Windows and Linux; this project aims to bring the same features to the Mac.
 
-**Not affiliated with, endorsed by or supported by Azeron.** Azeron and Keyzen are trademarks of their owner. This project
-contains no Azeron code, artwork or firmware. Use it at your own risk and keep a backup of your profiles.
+> [!IMPORTANT]
+> This project is not affiliated with, endorsed by or supported by Azeron. Azeron and Keyzen are trademarks of their owner.
+> The repository contains no Azeron software, artwork or firmware. It writes settings to your keypad. Use it at your own risk.
 
 ## Status
 
-Tested on a Keyzen with firmware 112.
+Early development. There are no releases yet. Tested on one Keyzen with firmware 112; other firmware may use a profile
+format the app does not support, in which case it reports that and stops.
 
 | Feature | State |
 |---|---|
 | Read onboard profiles | Works |
-| Edit key bindings (single, long and double press, hold, turbo) | Works, verified by reading back |
-| Lighting, sensor and stick settings | View only |
-| Software mode, per-app profile switching, import/export | Not started |
-| Firmware updates | Not started |
+| Device-shaped view of your bindings | Works |
+| Edit single-press keyboard bindings | Implemented; each save is read back and checked |
+| Long press, double press, hold and turbo | Supported by the library and tested on hardware, not in the app yet |
+| Stick, lighting and sensor settings | View only |
+| Highlight keys as you press them | Planned |
+| Software mode, per-app profile switching | Planned |
+| Import and export, themes | Planned |
+| Firmware updates | Planned, last |
 
-Only one program can talk to the keypad at a time. Close other Azeron software, including inside virtual machines.
+Only the Keyzen is supported. Other Azeron devices are not.
 
-## Build
+## Requirements
 
-Requires macOS 14 or later and Xcode.
+- macOS 14 or later
+- Xcode with Swift 6 to build from source
+
+The app opens only the keypad's configuration interface, so it does not need Input Monitoring permission.
+
+## Build and run
 
 ```sh
-cd KeyzenKit
+git clone https://github.com/jmcsmith/keyzen-mac.git
+cd keyzen-mac/KeyzenKit
 swift test
-./build-app.sh      # creates build/Keyzen.app, ad hoc signed
+./build-app.sh
+open build/Keyzen.app
 ```
 
-`keyzenctl` is a command line tool: `swift run keyzenctl profiles` prints the onboard profiles.
-Do not run `keyzenctl write-test` on a keypad whose third profile matters to you.
+`build-app.sh` signs the app ad hoc, for use on the Mac that built it. Signed and notarized releases are planned.
 
-The HID protocol notes are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
+## Using it
+
+1. Quit other Azeron software, including inside virtual machines. Only one program can talk to the keypad at a time.
+2. Open the app. It reads the profiles stored on the keypad.
+3. Pick a profile, click a key, choose a binding and save.
+
+Before each save the app checks that the keypad has not changed and writes a record of its key bindings to
+`~/Library/Application Support/Keyzen/Backups`. It cannot restore from those files yet.
+
+### Command line
+
+```sh
+swift run keyzenctl            # firmware version
+swift run keyzenctl profiles   # print onboard profiles
+```
+
+> [!WARNING]
+> `keyzenctl write-test` is a hardware test that writes to the third onboard profile and then restores it.
+
+## Troubleshooting
+
+| Problem | Try |
+|---|---|
+| No Keyzen found | Check the cable, and that a virtual machine has not captured the device |
+| macOS would not open the Keyzen | Quit other software that uses it |
+| Profile data was incomplete | Quit other Azeron software, then reload |
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `KeyzenKit/Sources/KeyzenKit` | HID transport, packet and profile codec |
+| `KeyzenKit/Sources/KeyzenApp` | SwiftUI app |
+| `KeyzenKit/Sources/keyzenctl` | Command line tool |
+| `KeyzenKit/Tests` | Tests, using an anonymised capture |
+| `docs/PROTOCOL.md` | Notes on the HID protocol |
+
+## Contributing
+
+Do not add Azeron's installers, firmware, artwork or code to this repository, and remove personal bindings from captures.
+
+## License
+
+No license has been chosen yet, so all rights are reserved for now.

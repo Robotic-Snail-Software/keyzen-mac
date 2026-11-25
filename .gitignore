@@ -1,22 +1,66 @@
+# macOS
 .DS_Store
-.build/
-build/
-DerivedData/
-*.xcuserstate
-xcuserdata/
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
 
-# Vendor installers and firmware must never be committed.
+# Xcode
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM
+*.dSYM.zip
+*.xcresult
+*.xcarchive
+timeline.xctimeline
+playground.xcworkspace
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Packages/
+
+# Build and release output
+build/
+dist/
+*.app
+*.dmg
+*.pkg
+
+# Azeron's Windows and Linux software and firmware. Never commit these.
+/Azeron-Software-*
 *.exe
+*.msi
 *.AppImage
+*.asar
+*.jsc
 *.bin
 
-# Personal keypad backups and local reverse engineering tools.
-backups/
-tools/
+# Local only: personal keypad backups and protocol tools
+/backups/
+/tools/
 
-# Signing material.
+# Signing and secrets
 *.p12
 *.p8
 *.cer
+*.certSigningRequest
 *.mobileprovision
-.env*
+*.provisionprofile
+*.keychain
+*.keychain-db
+.env
+.env.*
+
+# Editors and local assistant settings
+.vscode/
+.idea/
+*.swp
+*~
+.claude/settings.local.json
