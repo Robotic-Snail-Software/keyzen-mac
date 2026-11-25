@@ -9,10 +9,10 @@ import Testing
         #expect(Set(layout.placements.map(\.id)) == Set(ids))
         #expect(layout.placements.count == ids.count)
         var cells = Set<[Int]>()
-        for p in layout.placements {
-            for r in 0..<p.span { for c in 0..<p.span {
-                #expect(cells.insert([p.row + r, p.column + c]).inserted)
-                #expect(p.row + r < DeviceLayout.rows && p.column + c < DeviceLayout.columns)
+        for p in layout.placements where p.id != DeviceLayout.stickClickID {
+            for r in 0..<Int(p.span) { for c in 0..<Int(p.span) {
+                #expect(cells.insert([Int(p.row) + r, Int(p.column) + c]).inserted)
+                #expect(Int(p.row) + r < DeviceLayout.rows && Int(p.column) + c < DeviceLayout.columns)
             } }
         }
     }

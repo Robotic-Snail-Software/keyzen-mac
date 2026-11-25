@@ -27,6 +27,7 @@ public enum KeyCode {
         ]
         for (i, c) in "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890".enumerated() { t[UInt16(0x04 + i)] = String(c) }
         for i in 1...12 { t[UInt16(0x39 + i)] = "F\(i)" }
+        for i in 13...24 { t[UInt16(0x68 + i - 13)] = "F\(i)" }
         return t
     }()
 }

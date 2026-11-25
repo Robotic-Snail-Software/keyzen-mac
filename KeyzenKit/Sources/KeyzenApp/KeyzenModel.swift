@@ -11,6 +11,8 @@ final class KeyzenModel {
     private(set) var profiles: [Profile] = []
     private(set) var firmware: UInt8?
     private(set) var saveState = SaveState.idle
+    let live = LiveState()
+    @ObservationIgnored private var session: DeviceSession?
 
     func profile(_ index: UInt8?) -> Profile? { profiles.first { $0.index == index } }
 
@@ -19,7 +21,7 @@ final class KeyzenModel {
         saveState = .idle
         phase = .reading
         do {
-            let result = try await Self.read()
+            let result = try await openSession().perform(Self.read)
             profiles = result.profiles
             firmware = result.firmware
             phase = .ready
@@ -30,17 +32,18 @@ final class KeyzenModel {
         }
     }
 
-    /// Replaces a button's single-press action, then reads everything back to confirm it.
-    func save(_ action: ButtonAction, button: UInt8, profile index: UInt8) async {
-        guard phase == .ready, saveState != .saving,
-              let input = profile(index)?.inputs.first(where: { $0.id == button })
-        else { return }
+    func clearSaveState() {
+        if saveState != .saving { saveState = .idle }
+    }
+
+    /// Writes one binding, then reads everything back to confirm it.
+    func save(_ bind: ButtonBind) async {
+        guard phase == .ready, saveState != .saving, let session else { return }
         saveState = .saving
-        let bind = ButtonBind(profile: index, button: button, press: .single, pinOne: input.pinOne, pinTwo: input.pinTwo, action: action)
         let before = profiles
         do {
             try Self.backUp(before)
-            let after = try await Self.onDeviceThread { device in
+            let after = try await session.perform { device in
                 // Refuse to write over a device that changed since it was shown.
                 guard try device.readProfiles() == before else { throw SaveError.deviceChanged }
                 try device.send(.buttonBind, payload: bind.payload)
@@ -52,6 +55,30 @@ final class KeyzenModel {
                 ? .saved : .failed(String(localized: "The Keyzen did not store the change as expected. A backup was saved."))
         } catch {
             saveState = .failed(Self.describe(error))
+        }
+    }
+
+    private func openSession() -> DeviceSession {
+        if let session, !session.hasEnded { return session }
+        let new = DeviceSession()
+        session = new
+        live.clear()
+        Task { [weak self] in
+            for await event in new.events { self?.live.apply(event) }
+            self?.sessionEnded(new)
+        }
+        new.start()
+        return new
+    }
+
+    private func sessionEnded(_ ended: DeviceSession) {
+        guard session === ended else { return }
+        session = nil
+        live.clear()
+        if phase == .ready {
+            profiles = []
+            firmware = nil
+            phase = .failed(String(localized: "The Keyzen was disconnected. Reconnect it, then reload."))
         }
     }
 
@@ -68,21 +95,10 @@ final class KeyzenModel {
 
     enum SaveError: Error { case deviceChanged }
 
-    private static func read() async throws -> (profiles: [Profile], firmware: UInt8?) {
-        try await onDeviceThread { device in
-            try device.send(.firmwareVersion)
-            let info = device.collect(for: 0.8).lazy.compactMap(FirmwareInfo.init).first
-            return (try device.readProfiles(), info?.version)
-        }
-    }
-
-    /// The device object is tied to one thread's run loop, so each session uses one thread from open to close.
-    nonisolated private static func onDeviceThread<T: Sendable>(_ work: @escaping @Sendable (KeyzenDevice) throws -> T) async throws -> T {
-        try await withCheckedThrowingContinuation { continuation in
-            Thread.detachNewThread {
-                continuation.resume(with: Result { try work(KeyzenDevice()) })
-            }
-        }
+    nonisolated private static func read(_ device: KeyzenDevice) throws -> (profiles: [Profile], firmware: UInt8?) {
+        try device.send(.firmwareVersion)
+        let info = device.collect(for: 0.8).lazy.compactMap(FirmwareInfo.init).first
+        return (try device.readProfiles(), info?.version)
     }
 
     private static func describe(_ error: any Error) -> String {

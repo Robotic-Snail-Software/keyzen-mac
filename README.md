@@ -16,13 +16,24 @@ format the app does not support, in which case it reports that and stops.
 |---|---|
 | Read onboard profiles | Works |
 | Device-shaped view of your bindings | Works |
-| Edit single-press keyboard bindings | Implemented; each save is read back and checked |
-| Long press, double press, hold and turbo | Supported by the library and tested on hardware, not in the app yet |
+| Edit keyboard bindings: single, long and double press, hold, turbo | Implemented; each save is read back and checked |
+| Highlight keys and the stick as you use them | Implemented, being tested |
 | Stick, lighting and sensor settings | View only |
-| Highlight keys as you press them | Planned |
-| Software mode, per-app profile switching | Planned |
-| Import and export, themes | Planned |
 | Firmware updates | Planned, last |
+
+### Roadmap
+
+- [ ] Export and import profiles
+- [ ] Software profiles (stored on the computer instead of the keypad), as in the Windows app
+- [ ] Switch software profiles automatically per app
+- [ ] Edit stick, lighting and sensor settings, and profile names
+- [ ] Mouse, media, macro, gamepad and profile-switch bindings
+- [ ] Add, delete and copy onboard profiles
+- [ ] Calibration
+- [ ] Themes and backgrounds
+- [ ] Restore from backups
+- [ ] Signed and notarized releases
+- [ ] Firmware updates
 
 Only the Keyzen is supported. Other Azeron devices are not.
 
@@ -47,7 +58,7 @@ open build/Keyzen.app
 
 ## Using it
 
-1. Quit other Azeron software, including inside virtual machines. Only one program can talk to the keypad at a time.
+1. Quit other Azeron software, including inside virtual machines. Only one program can talk to the keypad at a time, and this app holds it while open.
 2. Open the app. It reads the profiles stored on the keypad.
 3. Pick a profile, click a key, choose a binding and save.
 

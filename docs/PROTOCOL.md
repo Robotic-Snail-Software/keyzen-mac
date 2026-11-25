@@ -31,6 +31,12 @@ Message IDs 1-60: see `KeyzenKit/Sources/KeyzenKit/MessageType.swift`. 12 (reset
   3 x u16 meta, hold, u16 hold time, turbo, turbo interval]`, big-endian; long and double press add a u16 delay.
   Reply: type 10, empty. The change is stored at once. Type 6 (disabled) with zero keys restores an empty button.
 
+## Live input
+Not framed as packets: ASCII text ending in CR LF, then an empty report. `BP_<id>` pressed and `BR_<id>` released [live].
+`JOY_<id>_<x>_<y>` stick [static, from the firmware]. Input 23 is the stick click [live].
+BUTTON_POSITION (57, id and 1/0) and JOYSTICK_POSITION (55, two i16) are the binary
+forms [static]. PING (18) is answered with `[1]` [live]; the vendor app sends it every 3 seconds.
+
 ## Host commands [static] (payload)
 | id | payload |
 |---|---|

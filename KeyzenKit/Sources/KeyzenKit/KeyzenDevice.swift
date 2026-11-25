@@ -18,8 +18,8 @@ public final class KeyzenDevice {
     private let device: IOHIDDevice
     private let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: Packet.reportSize)
     private var received: [Packet] = []
-    /// Called for every packet, on the thread that runs the device's run loop.
-    public var onPacket: ((Packet) -> Void)?
+    /// Called for live input, on the thread that runs the device's run loop.
+    public var onEvent: ((DeviceEvent) -> Void)?
     public private(set) var isRemoved = false
     private var echoCounter = UInt8.random(in: 0..<255)
 
@@ -32,9 +32,12 @@ public final class KeyzenDevice {
         IOHIDDeviceRegisterInputReportCallback(device, buffer, Packet.reportSize, { context, _, _, _, _, bytes, count in
             guard let context else { return }
             let this = Unmanaged<KeyzenDevice>.fromOpaque(context).takeUnretainedValue()
-            if let packet = try? Packet(deviceReport: Array(UnsafeBufferPointer(start: bytes, count: count))) {
+            let report = Array(UnsafeBufferPointer(start: bytes, count: count))
+            if let event = DeviceEvent(textReport: report) {
+                this.onEvent?(event)
+            } else if let packet = try? Packet(deviceReport: report) {
                 this.received.append(packet)
-                this.onPacket?(packet)
+                if let event = DeviceEvent(packet) { this.onEvent?(event) }
             }
         }, Unmanaged.passUnretained(self).toOpaque())
         IOHIDDeviceRegisterRemovalCallback(device, { context, _, _ in
@@ -62,9 +65,10 @@ public final class KeyzenDevice {
         }
     }
 
-    /// Runs the run loop briefly, delivering packets to `onPacket` only.
+    /// Runs the run loop briefly, delivering live input and discarding everything else.
     public func poll(_ seconds: TimeInterval) {
-        CFRunLoopRunInMode(.defaultMode, seconds, false)
+        // With nothing left to run, for example after removal, the run loop returns at once.
+        if CFRunLoopRunInMode(.defaultMode, seconds, false) == .finished { Thread.sleep(forTimeInterval: seconds) }
         received.removeAll()
     }
 
