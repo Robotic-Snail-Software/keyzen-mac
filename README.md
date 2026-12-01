@@ -20,7 +20,8 @@ format the app does not support, in which case it reports that and stops.
 | Highlight pressed keys and show stick movement | Works |
 | Import software profiles (JSON or ZIP) from the Windows and Linux app | Works, checked with a Windows 2.0.3 ZIP export |
 | Export profiles as JSON for the Windows and Linux app | Implemented, not yet imported there |
-| Rename onboard profiles; edit stick and lighting | Implemented; commands tested on hardware, screens being tested |
+| Edit onboard lighting | Works |
+| Rename onboard profiles; edit the stick | Implemented; commands tested on hardware, screens being tested |
 | Copy a software profile over an onboard one | Implemented; commands tested on hardware, screens being tested |
 | Create, duplicate, rename and edit software profiles | Implemented, being tested |
 | Use a software profile from the Mac: single, long and double press of keyboard, mouse and gamepad bindings | Implemented, being tested |
@@ -66,7 +67,7 @@ open "build/Configurator for the Azeron Keyzen.app"
 `release.sh` builds a universal app, signs it with a Developer ID certificate, has Apple notarize it and makes a ZIP. It needs
 the certificate and a `notarytool` profile in your keychain. It publishes nothing. With `DRAFT=1` it also makes a draft
 GitHub release for you to review. No release has been made with it yet.
-Releases will be on GitHub only, not the Mac App Store.
+Releases will be on GitHub only, not the Mac App Store. See [RELEASING.md](RELEASING.md).
 
 ## Using it
 

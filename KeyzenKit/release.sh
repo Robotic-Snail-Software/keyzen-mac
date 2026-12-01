@@ -23,6 +23,8 @@ if [ "${DRAFT:-0}" = 1 ]; then
     [ -n "$(git branch -r --contains HEAD)" ] || fail "push this commit first"
     if gh release view "v$version" >/dev/null 2>&1; then fail "release v$version already exists"; fi
 fi
+notes="$(awk -v v="## $version" '$0 == v {on=1; next} on && /^## / {exit} on' ../CHANGELOG.md)"
+[ -n "$(printf '%s' "$notes" | tr -d '[:space:]')" ] || fail "add a section for $version to CHANGELOG.md"
 
 swift test
 app="dist/Configurator for the Azeron Keyzen.app"
@@ -43,7 +45,7 @@ ditto -c -k --keepParent "$app" "$zip"
 (cd dist && shasum -a 256 "$name" | tee "$name.sha256")
 if [ "${DRAFT:-0}" = 1 ]; then
     gh release create "v$version" "$zip" "$zip.sha256" --draft --target "$(git rev-parse HEAD)" \
-        --title "Configurator for the Azeron Keyzen $version" --generate-notes
+        --title "Configurator for the Azeron Keyzen $version" --notes "$notes"
     echo "Draft release created. Review and publish it on GitHub."
 fi
 echo "Ready: $zip (nothing has been published)"
